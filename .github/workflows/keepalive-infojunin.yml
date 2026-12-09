@@ -1,0 +1,48 @@
+name: Keep-Alive InfoJunín (Supabase)
+
+on:
+  schedule:
+    # Corre cada 3 días a las 12:00 UTC (09:00 hora Argentina)
+    - cron: '0 12 */3 * *'
+  workflow_dispatch:
+    # Permite ejecutarlo a mano desde la pestaña Actions cuando quieras probarlo
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar tabla pública en Supabase
+        id: ping
+        env:
+          SUPABASE_URL: ${{ secrets.INFOJUNIN_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.INFOJUNIN_SUPABASE_ANON_KEY }}
+        run: |
+          set -e
+          STATUS_CODE=$(curl -s -o /tmp/supabase_resp.json -w "%{http_code}" \
+            -H "apikey: ${SUPABASE_ANON_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
+            "${SUPABASE_URL}/rest/v1/radios?select=id&limit=1")
+
+          echo "HTTP Status: ${STATUS_CODE}"
+          cat /tmp/supabase_resp.json
+          echo ""
+
+          if [ "$STATUS_CODE" -lt 200 ] || [ "$STATUS_CODE" -ge 300 ]; then
+            echo "error=Fallo el ping a Supabase (HTTP ${STATUS_CODE})" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: Avisar por Telegram si falla el ping
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ERROR_MSG: ${{ steps.ping.outputs.error }}
+        run: |
+          if [ -n "$TELEGRAM_BOT_TOKEN" ] && [ -n "$TELEGRAM_CHAT_ID" ]; then
+            TEXTO="⚠️ *InfoJunín Keep-Alive:* falló el ping a Supabase (${ERROR_MSG:-error de red}). Revisá el proyecto wxszzlaxuipbkacrbyk."
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+              -d "chat_id=${TELEGRAM_CHAT_ID}" \
+              --data-urlencode "text=${TEXTO}" \
+              -d "parse_mode=Markdown" > /dev/null
+          fi
