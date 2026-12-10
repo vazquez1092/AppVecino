@@ -5,6 +5,7 @@ import { avisosService } from './services/avisosService.js';
 import { climaService } from './services/climaService.js';
 import { fronteraService } from './services/fronteraService.js';
 import { dondeComerService } from './services/dondeComerService.js';
+import { estadiaService } from './services/estadiaService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -16,6 +17,10 @@ let allDondeComer = [];
 let dondeComerRubros = [];
 let selectedRubro = 'Todos';
 let searchDondeComerQuery = '';
+let allEstadia = [];
+let estadiaRubros = [];
+let selectedEstadiaRubro = 'Todos';
+let searchEstadiaQuery = '';
 let latestClima = null;
 
 // --- Inicialización de la Aplicación ---
@@ -146,8 +151,9 @@ function initAudioPlayerSubscriber() {
 
 // 4. Carga de datos mediante servicios
 async function loadAllData() {
-  // Carga no bloqueante de la guía gastronómica oficial (Turismo Junín de los Andes)
+  // Carga no bloqueante de ¿Dónde comer? y Estadía
   loadDondeComer();
+  loadEstadia();
 
   const [climaRes, pasoRes] = await Promise.all([
     climaService.getClima(),
@@ -619,7 +625,7 @@ async function loadTelefonos() {
   }
 }
 
-// --- RENDERIZADO: Dónde Comer (Fuente oficial Turismo Junín de los Andes) ---
+// --- RENDERIZADO: ¿Dónde comer? ---
 async function loadDondeComer() {
   const container = document.getElementById('comercios-list');
   const countEl = document.getElementById('donde-comer-count');
@@ -642,7 +648,7 @@ async function loadDondeComer() {
   }
 
   if (allDondeComer.length === 0 && container) {
-    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudo cargar el listado de Turismo de Junín de los Andes en este momento.</p>`;
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudo cargar el listado de locales en este momento.</p>`;
     return;
   }
 
@@ -688,7 +694,7 @@ function renderDondeComerList() {
   });
 
   if (filtrados.length === 0) {
-    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se encontraron locales gastronómicos con ese filtro.</p>`;
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se encontraron locales con ese filtro.</p>`;
     return;
   }
 
@@ -721,11 +727,124 @@ function renderDondeComerList() {
         </div>
       </div>
     `;
-  }).join('') + `
-    <div class="gastro-source-note">
-      Datos oficiales de Turismo de Junín de los Andes (junindelosandes.tur.ar)
-    </div>
-  `;
+  }).join('');
+}
+
+// --- RENDERIZADO: Estadía (Alojamientos) ---
+async function loadEstadia() {
+  const container = document.getElementById('estadia-list');
+  const countEl = document.getElementById('estadia-count');
+  const searchInput = document.getElementById('search-estadia');
+
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = 'true';
+    searchInput.addEventListener('input', (e) => {
+      searchEstadiaQuery = e.target.value.trim().toLowerCase();
+      renderEstadiaList();
+    });
+  }
+
+  const { data } = await estadiaService.getAlojamientos();
+  allEstadia = data?.alojamientos || [];
+  estadiaRubros = data?.rubros || [];
+
+  if (countEl && allEstadia.length > 0) {
+    countEl.textContent = `${allEstadia.length} alojamientos`;
+  }
+
+  if (allEstadia.length === 0 && container) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudo cargar el listado de alojamientos en este momento.</p>`;
+    return;
+  }
+
+  renderEstadiaRubros();
+  renderEstadiaList();
+}
+
+function renderEstadiaRubros() {
+  const rubrosContainer = document.getElementById('estadia-rubros');
+  if (!rubrosContainer) return;
+
+  const chips = [
+    { nombre: 'Todos', cantidad: allEstadia.length },
+    ...estadiaRubros
+  ];
+
+  rubrosContainer.innerHTML = chips.map(item => `
+    <button type="button" class="rubro-chip ${item.nombre === selectedEstadiaRubro ? 'active' : ''}" data-estadia-rubro="${escapeHtml(item.nombre)}">
+      ${escapeHtml(item.nombre)} (${item.cantidad})
+    </button>
+  `).join('');
+
+  rubrosContainer.querySelectorAll('.rubro-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedEstadiaRubro = btn.dataset.estadiaRubro || 'Todos';
+      renderEstadiaRubros();
+      renderEstadiaList();
+    });
+  });
+}
+
+function renderEstadiaList() {
+  const container = document.getElementById('estadia-list');
+  if (!container) return;
+
+  const q = searchEstadiaQuery;
+  const filtrados = allEstadia.filter(item => {
+    const matchRubro = selectedEstadiaRubro === 'Todos' || (Array.isArray(item.rubros) && item.rubros.includes(selectedEstadiaRubro));
+    if (!matchRubro) return false;
+    if (!q) return true;
+    const serviciosTxt = (item.servicios || []).map(s => s.label).join(' ');
+    const haystack = `${item.nombre} ${item.direccion || ''} ${(item.rubros || []).join(' ')} ${serviciosTxt}`.toLowerCase();
+    return haystack.includes(q);
+  });
+
+  if (filtrados.length === 0) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se encontraron alojamientos con ese filtro.</p>`;
+    return;
+  }
+
+  container.innerHTML = filtrados.map(item => {
+    const rubrosLabel = (item.rubros || ['Alojamiento']).join(' · ');
+    const serviciosHtml = Array.isArray(item.servicios) && item.servicios.length > 0
+      ? `
+        <div class="estadia-servicios">
+          ${item.servicios.map(s => `<span class="estadia-service-pill">${s.icon} ${escapeHtml(s.label)}</span>`).join('')}
+        </div>
+      `
+      : '';
+
+    const extraBtn = item.instagramUrl
+      ? `<a href="${escapeHtml(item.instagramUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📸 Instagram</a>`
+      : (item.facebookUrl
+        ? `<a href="${escapeHtml(item.facebookUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📘 Facebook</a>`
+        : (item.webUrl
+          ? `<a href="${escapeHtml(item.webUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🌐 Web</a>`
+          : (item.email ? `<a href="mailto:${escapeHtml(item.email)}" class="btn-action btn-action-call">✉️ Email</a>` : '')));
+
+    return `
+      <div class="card gastro-card">
+        <div>
+          <div class="gastro-card-head">
+            <div>
+              <span class="gastro-rubros">${escapeHtml(rubrosLabel)}</span>
+              <h4 class="gastro-name">${escapeHtml(item.nombre)}</h4>
+            </div>
+            ${item.notaEstado ? `<span class="estadia-cerrado-badge">${escapeHtml(item.notaEstado)}</span>` : ''}
+          </div>
+          ${item.direccion ? `<p class="gastro-addr">📍 ${escapeHtml(item.direccion)}</p>` : ''}
+          ${serviciosHtml}
+        </div>
+
+        <div class="gastro-actions">
+          ${item.telefono ? `<a href="tel:${escapeHtml(item.telefono)}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
+          ${item.whatsappUrl ? `<a href="${escapeHtml(item.whatsappUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
+          ${item.googleMapsUrl ? `<a href="${escapeHtml(item.googleMapsUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🗺️ Mapa</a>` : ''}
+          ${extraBtn}
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 // --- Métodos accesibles desde onclick del HTML ---

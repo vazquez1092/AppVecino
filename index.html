@@ -143,11 +143,55 @@
         </div>
       </section>
 
-      <!-- ================= PESTAÑA 4: TELÉFONOS Y GUÍA ================= -->
+      <!-- ================= PESTAÑA 4: ¿DÓNDE COMER? ================= -->
+      <section id="view-donde-comer" class="view-section">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">¿Dónde comer? 🍽️</h2>
+            <p class="view-desc">Restaurantes, cervecerías, cafés y sabores de Junín de los Andes.</p>
+          </div>
+          <span id="donde-comer-count" class="view-count-pill"></span>
+        </div>
+
+        <input type="text" id="search-donde-comer" class="search-bar" placeholder="🔍 Buscar restaurante, cervecería, dirección..." autocomplete="off">
+
+        <!-- Filtro horizontal de rubros gastronómicos -->
+        <div id="comercios-rubros" class="rubros-bar"></div>
+
+        <div id="comercios-list" class="cards-grid-3">
+          <div class="skeleton-box" style="height:110px;"></div>
+          <div class="skeleton-box" style="height:110px;"></div>
+          <div class="skeleton-box" style="height:110px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= PESTAÑA 5: ESTADÍA ================= -->
+      <section id="view-estadia" class="view-section">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Estadía 🛏️</h2>
+            <p class="view-desc">Cabañas, hoteles, hosterías y alojamientos en Junín de los Andes.</p>
+          </div>
+          <span id="estadia-count" class="view-count-pill"></span>
+        </div>
+
+        <input type="text" id="search-estadia" class="search-bar" placeholder="🔍 Buscar alojamiento, cabaña, dirección o servicio..." autocomplete="off">
+
+        <!-- Filtro horizontal de categorías de alojamiento -->
+        <div id="estadia-rubros" class="rubros-bar"></div>
+
+        <div id="estadia-list" class="cards-grid-3">
+          <div class="skeleton-box" style="height:120px;"></div>
+          <div class="skeleton-box" style="height:120px;"></div>
+          <div class="skeleton-box" style="height:120px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= PESTAÑA 6: TELÉFONOS Y GUÍA ================= -->
       <section id="view-telefonos" class="view-section">
         <div class="view-header">
-          <h2 class="view-title">Emergencias y Guía ☎️</h2>
-          <p class="view-desc">Guardias 24hs y comercios de Junín de los Andes.</p>
+          <h2 class="view-title">Emergencias y Teléfonos ☎️</h2>
+          <p class="view-desc">Guardias 24hs, servicios públicos y teléfonos útiles de Junín de los Andes.</p>
         </div>
 
         <!-- Llamadas directas 1-toque -->
@@ -162,28 +206,6 @@
         </div>
         <div id="directory-list" class="cards-grid-2">
           <div class="skeleton-box" style="height:50px;"></div>
-        </div>
-
-        <!-- Dónde Comer (fuente oficial Turismo de Junín de los Andes) -->
-        <div style="margin: 24px 0 10px 0;">
-          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap;">
-            <h3 style="font-size: 17px; font-weight:800; color:var(--color-primary);">Dónde Comer en Junín de los Andes 🍽️</h3>
-            <span id="donde-comer-count" style="font-size:12px; color:var(--color-text-muted); font-weight:600;"></span>
-          </div>
-          <p style="font-size:13px; color:var(--color-text-muted); margin:2px 0 10px 0;">
-            Guía gastronómica oficial de Turismo de Junín de los Andes.
-          </p>
-        </div>
-
-        <input type="text" id="search-donde-comer" class="search-bar" placeholder="🔍 Buscar restaurante, cervecería, dirección..." autocomplete="off">
-
-        <!-- Filtro horizontal de rubros gastronómicos -->
-        <div id="comercios-rubros" class="rubros-bar"></div>
-
-        <div id="comercios-list" class="cards-grid-3">
-          <div class="skeleton-box" style="height:110px;"></div>
-          <div class="skeleton-box" style="height:110px;"></div>
-          <div class="skeleton-box" style="height:110px;"></div>
         </div>
 
         <!-- Acceso discreto al Panel de Administración -->
@@ -214,7 +236,7 @@
       <button id="player-btn-toggle" class="player-btn-play" aria-label="Reproducir o pausar">▶</button>
     </div>
 
-    <!-- Barra de Navegación Inferior (4 Tabs - visible en móvil y desktop) -->
+    <!-- Barra de Navegación Inferior (6 Tabs - visible en móvil y desktop) -->
     <nav class="bottom-nav" aria-label="Navegación principal">
       <button class="nav-tab active" data-target="inicio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -229,6 +251,16 @@
       <button class="nav-tab" data-target="farmacias">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
         <span>Farmacias</span>
+      </button>
+
+      <button class="nav-tab" data-target="donde-comer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>
+        <span>¿Dónde comer?</span>
+      </button>
+
+      <button class="nav-tab" data-target="estadia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path></svg>
+        <span>Estadía</span>
       </button>
 
       <button class="nav-tab" data-target="telefonos">

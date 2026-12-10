@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infojunin-core-v8';
+const CACHE_NAME = 'infojunin-core-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS_TO_CACHE = [
   './src/services/climaService.js',
   './src/services/fronteraService.js',
   './src/services/dondeComerService.js',
+  './src/services/estadiaService.js',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
 ];
