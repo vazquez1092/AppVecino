@@ -9,7 +9,8 @@ import {
   adminTurnos,
   adminRadios,
   adminTelefonos,
-  adminAvisos
+  adminAvisos,
+  adminFrontera
 } from './services/adminService.js';
 
 import {
@@ -106,8 +107,17 @@ async function loadAllAdminData() {
     refreshFarmacias(),
     refreshRadios(),
     refreshTelefonos(),
-    refreshAvisos()
+    refreshAvisos(),
+    refreshPasoFronterizo()
   ]);
+}
+
+async function refreshPasoFronterizo() {
+  const { data } = await adminFrontera.getPaso('mamuil_malal');
+  if (!data) return;
+  document.getElementById('paso-estado').value = data.estado || 'Consultar estado oficial';
+  document.getElementById('paso-detalle').value = data.detalle || '';
+  document.getElementById('paso-fuente').value = data.fuente_url || '';
 }
 
 // ─── FARMACIAS ───────────────────────────────────────────────────────────────
@@ -526,5 +536,18 @@ function initForms() {
     document.getElementById('aviso-id').value = '';
     document.getElementById('aviso-form-title').textContent = '➕ Nuevo Aviso Local';
     document.getElementById('btn-cancel-aviso').style.display = 'none';
+  });
+
+  // 9. Paso Fronterizo
+  document.getElementById('form-paso-fronterizo').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const { error } = await adminFrontera.updatePaso({
+      codigo: 'mamuil_malal',
+      estado: document.getElementById('paso-estado').value,
+      detalle: document.getElementById('paso-detalle').value.trim(),
+      fuente_url: document.getElementById('paso-fuente').value.trim()
+    });
+    if (error) return showToast(`❌ Error: ${error}`, 'error');
+    showToast('✅ Estado del Paso Mamuil Malal actualizado.');
   });
 }

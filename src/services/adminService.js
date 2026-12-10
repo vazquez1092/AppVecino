@@ -302,3 +302,42 @@ export const adminAvisos = {
     }
   }
 };
+
+// ─── PASOS FRONTERIZOS ───────────────────────────────────────────────────────
+
+export const adminFrontera = {
+  async getPaso(codigo = 'mamuil_malal') {
+    try {
+      const { data, error } = await supabase
+        .from('pasos_fronterizos')
+        .select('*')
+        .eq('codigo', codigo)
+        .maybeSingle();
+      if (error) throw error;
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  },
+
+  async updatePaso({ codigo = 'mamuil_malal', nombre = 'Paso Mamuil Malal (Tromen)', estado, detalle, fuente_url }) {
+    try {
+      const { data, error } = await supabase
+        .from('pasos_fronterizos')
+        .upsert({
+          codigo,
+          nombre,
+          estado,
+          detalle,
+          fuente_url: fuente_url || null,
+          actualizado_en: new Date().toISOString()
+        }, { onConflict: 'codigo' })
+        .select()
+        .single();
+      if (error) throw error;
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  }
+};

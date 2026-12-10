@@ -620,9 +620,161 @@ body {
   margin-bottom: 12px;
 }
 
-.skeleton-box {
-  height: 100px;
-  width: 100%;
-  border-radius: var(--radius-md);
-  margin-bottom: 12px;
+/* ==========================================================================
+   WIDGETS CLIMA & PASO FRONTERIZO
+   ========================================================================== */
+
+.clima-paso-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.clima-card {
+  background: linear-gradient(135deg, #FFFFFF 60%, #EFF6FF 100%);
+  border-left: 5px solid var(--color-primary);
+}
+
+.clima-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.clima-temp {
+  font-size: 30px;
+  font-weight: 900;
+  color: var(--color-primary);
+  line-height: 1;
+}
+
+.clima-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.paso-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.paso-badge.habilitado { background: var(--color-accent-green-bg); color: var(--color-accent-green); }
+.paso-badge.cerrado { background: var(--color-alert-bg); color: var(--color-alert-red); }
+.paso-badge.consultar { background: var(--color-warning-bg); color: var(--color-warning-amber); }
+
+/* Navegación Desktop dentro del Header (oculta en móvil) */
+.desktop-nav {
+  display: none;
+  gap: 6px;
+  align-items: center;
+}
+
+.desktop-nav .nav-tab {
+  flex: none;
+  height: auto;
+  flex-direction: row;
+  padding: 8px 14px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  gap: 6px;
+}
+
+.desktop-nav .nav-tab.active {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.desktop-nav .nav-tab.active svg {
+  transform: none;
+}
+
+/* Grillas de contenido (1 col en móvil, multi-col en desktop) */
+.inicio-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.cards-grid-2,
+.cards-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+/* ==========================================================================
+   RESPONSIVE DESKTOP / TABLET (>= 768px)
+   ========================================================================== */
+
+@media (min-width: 768px) {
+  #app-container {
+    max-width: 1152px; /* max-w-6xl */
+    margin: 0 auto;
+    box-shadow: none;
+    background-color: transparent;
+  }
+
+  .header {
+    padding: 14px 28px;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+
+  .desktop-nav {
+    display: flex;
+  }
+
+  .bottom-nav {
+    display: none;
+  }
+
+  .content-area {
+    padding: 24px 28px;
+    padding-bottom: 100px; /* Sólo espacio para el reproductor ancho */
+  }
+
+  .sticky-player {
+    bottom: 0;
+    max-width: 1152px;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    padding: 12px 28px;
+  }
+
+  .inicio-grid {
+    grid-template-columns: 1.05fr 0.95fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .cards-grid-2 {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+
+  .cards-grid-3 {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+
+  .cards-grid-2 .card,
+  .cards-grid-2 .radio-item,
+  .cards-grid-3 .card,
+  .cards-grid-3 .radio-item {
+    margin-bottom: 0;
+  }
+
+  .emergency-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }

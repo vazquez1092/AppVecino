@@ -3,6 +3,8 @@ import { farmaciasService } from './services/farmaciasService.js';
 import { telefonosService } from './services/telefonosService.js';
 import { avisosService } from './services/avisosService.js';
 import { comerciosService } from './services/comerciosService.js';
+import { climaService } from './services/climaService.js';
+import { fronteraService } from './services/fronteraService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -124,13 +126,99 @@ function initAudioPlayerSubscriber() {
 
 // 4. Carga de datos mediante servicios
 async function loadAllData() {
-  await Promise.all([
+  const [climaRes, pasoRes] = await Promise.all([
+    climaService.getClima(),
+    fronteraService.getEstadoPaso('mamuil_malal'),
     renderFarmaciaTurno(),
     loadRadios(),
-    renderAvisos(),
     loadTelefonos(),
     loadComercios()
   ]);
+
+  renderClimaWidget(climaRes.data, climaRes.fromCache);
+  renderPasoFronterizoWidget(pasoRes.data);
+
+  const autoAlerts = [
+    ...climaService.buildAutoAlerts(climaRes.data),
+    ...(fronteraService.buildAutoAlert(pasoRes.data) ? [fronteraService.buildAutoAlert(pasoRes.data)] : [])
+  ];
+  await renderAvisos(autoAlerts);
+}
+
+function renderClimaWidget(clima, fromCache) {
+  const container = document.getElementById('widget-clima');
+  if (!container) return;
+
+  if (!clima) {
+    container.innerHTML = `
+      <div class="card clima-card">
+        <p style="font-size:13px;color:var(--color-text-muted);">No se pudo obtener el clima actual.</p>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = `
+    <div class="card clima-card">
+      <div class="clima-top">
+        <div>
+          <span style="font-size:11px;font-weight:700;color:var(--color-primary);text-transform:uppercase;">Clima en Junín de los Andes</span>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+            <span style="font-size:28px;">${clima.weatherIcon}</span>
+            <span class="clima-temp">${clima.temp}°C</span>
+          </div>
+          <p style="font-size:13px;font-weight:600;color:var(--color-text-main);margin-top:2px;">${clima.weatherLabel}</p>
+        </div>
+        <div style="text-align:right;font-size:12px;color:var(--color-text-muted);">
+          ${clima.tempMax !== null ? `<div>Máx: <strong>${clima.tempMax}°</strong></div>` : ''}
+          ${clima.tempMin !== null ? `<div>Mín: <strong>${clima.tempMin}°</strong></div>` : ''}
+          <div>ST: <strong>${clima.apparentTemp}°</strong></div>
+        </div>
+      </div>
+      <div class="clima-meta">
+        <span>💨 Viento: ${clima.windSpeed} km/h</span>
+        <span>🌬️ Ráfagas: ${clima.windGusts} km/h</span>
+        ${fromCache ? `<span style="color:var(--color-warning-amber);">• Caché</span>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderPasoFronterizoWidget(paso) {
+  const container = document.getElementById('widget-paso-fronterizo');
+  if (!container || !paso) return;
+
+  const est = (paso.estado || '').toLowerCase();
+  let badgeClass = 'consultar';
+  let icon = '⚠️';
+  if (est.includes('habilitado')) {
+    badgeClass = 'habilitado';
+    icon = '🟢';
+  } else if (est.includes('cerrado')) {
+    badgeClass = 'cerrado';
+    icon = '🔴';
+  }
+
+  const fechaAct = paso.actualizado_en
+    ? new Date(paso.actualizado_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    : 'Reciente';
+
+  container.innerHTML = `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+        <div>
+          <span style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">Paso Fronterizo</span>
+          <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${paso.nombre}</h4>
+        </div>
+        <span class="paso-badge ${badgeClass}">${icon} ${paso.estado}</span>
+      </div>
+      ${paso.detalle ? `<p style="font-size:13px;color:var(--color-text-muted);margin-top:6px;">${paso.detalle}</p>` : ''}
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap;">
+        <span style="font-size:11px;color:var(--color-text-muted);">Actualizado: ${fechaAct}</span>
+        ${paso.fuente_url ? `<a href="${paso.fuente_url}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">Ver fuente oficial →</a>` : ''}
+      </div>
+    </div>
+  `;
 }
 
 // --- RENDERIZADO: Farmacia de Turno ---
@@ -285,24 +373,30 @@ function renderInicioFavorites() {
   }).join('');
 }
 
-// --- RENDERIZADO: Avisos Locales ---
-async function renderAvisos() {
+// --- RENDERIZADO: Avisos Locales + Alertas Automáticas ---
+async function renderAvisos(autoAlerts = []) {
   const container = document.getElementById('inicio-avisos-list');
   if (!container) return;
 
   const { data: avisos } = await avisosService.getAvisos();
-  if (!avisos || avisos.length === 0) {
+  const combined = [...autoAlerts, ...(avisos || [])];
+
+  if (combined.length === 0) {
     container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);">No hay alertas vigentes hoy en Junín.</p>`;
     return;
   }
 
-  container.innerHTML = avisos.map(aviso => {
+  container.innerHTML = combined.map(aviso => {
     const tipoClass = (aviso.tipo || 'Evento').replace(/\s+/g, '-');
     return `
       <div class="card aviso-card ${tipoClass}">
-        <span class="aviso-tag ${tipoClass}">${aviso.tipo}</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <span class="aviso-tag ${tipoClass}">${aviso.tipo}</span>
+          ${aviso.isAuto ? `<span style="font-size:10px;font-weight:700;color:var(--color-text-muted);">AUTOMÁTICA</span>` : ''}
+        </div>
         <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${aviso.titulo}</h4>
         <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;">${aviso.contenido}</p>
+        ${aviso.fuente_url ? `<a href="${aviso.fuente_url}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">Fuente oficial →</a>` : ''}
       </div>
     `;
   }).join('');
