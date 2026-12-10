@@ -8,7 +8,7 @@ import { storageService } from './storageService.js';
 const CACHE_KEY = 'clima_junin';
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutos
 const OPEN_METEO_URL =
-  'https://api.open-meteo.com/v1/forecast?latitude=-39.9504&longitude=-71.0694&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max&timezone=America%2FArgentina%2FBuenos_Aires';
+  'https://api.open-meteo.com/v1/forecast?latitude=-39.9504&longitude=-71.0694&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max&forecast_days=7&timezone=America%2FArgentina%2FBuenos_Aires';
 
 const WEATHER_LABELS = {
   0: { label: 'Despejado', icon: '☀️' },
@@ -47,7 +47,13 @@ export const climaService = {
    */
   async getClima() {
     const cachedEnvelope = storageService.get(`cache_${CACHE_KEY}`, null);
-    if (cachedEnvelope && cachedEnvelope.data && (Date.now() - cachedEnvelope.timestamp < CACHE_TTL_MS)) {
+    if (
+      cachedEnvelope &&
+      cachedEnvelope.data &&
+      Array.isArray(cachedEnvelope.data.forecast) &&
+      cachedEnvelope.data.forecast.length > 0 &&
+      (Date.now() - cachedEnvelope.timestamp < CACHE_TTL_MS)
+    ) {
       return { data: cachedEnvelope.data, fromCache: true };
     }
 
@@ -59,6 +65,23 @@ export const climaService = {
       const current = raw.current || {};
       const daily = raw.daily || {};
       const weatherInfo = decodeWeather(current.weather_code);
+      const dailyTimes = Array.isArray(daily.time) ? daily.time : [];
+
+      // Próximos 5 días (excluyendo hoy que ya se muestra arriba)
+      const forecast = dailyTimes.slice(1, 6).map((dateStr, idx) => {
+        const i = idx + 1;
+        const code = daily.weather_code?.[i] ?? 0;
+        const info = decodeWeather(code);
+        return {
+          date: dateStr,
+          weatherCode: code,
+          weatherLabel: info.label,
+          weatherIcon: info.icon,
+          tempMax: daily.temperature_2m_max?.[i] !== undefined ? Math.round(daily.temperature_2m_max[i]) : null,
+          tempMin: daily.temperature_2m_min?.[i] !== undefined ? Math.round(daily.temperature_2m_min[i]) : null,
+          precipSum: Number(daily.precipitation_sum?.[i] ?? 0)
+        };
+      });
 
       const formatted = {
         temp: Math.round(current.temperature_2m ?? 0),
@@ -73,6 +96,7 @@ export const climaService = {
         tempMin: daily.temperature_2m_min?.[0] !== undefined ? Math.round(daily.temperature_2m_min[0]) : null,
         dailyPrecipSum: Number(daily.precipitation_sum?.[0] ?? 0),
         dailyMaxGusts: Math.round(daily.wind_gusts_10m_max?.[0] ?? 0),
+        forecast,
         updatedAt: new Date().toISOString()
       };
 

@@ -315,6 +315,16 @@ async function loadAllData() {
   await renderAvisos(autoAlerts);
 }
 
+function formatForecastDay(dateStr) {
+  const d = new Date(`${dateStr}T12:00:00-03:00`);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  const dayName = d.toLocaleDateString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    weekday: 'short'
+  }).replace('.', '');
+  return dayName.charAt(0).toUpperCase() + dayName.slice(1);
+}
+
 function renderClimaWidget(clima, fromCache) {
   const container = document.getElementById('widget-clima');
   if (!container) return;
@@ -327,6 +337,26 @@ function renderClimaWidget(clima, fromCache) {
     `;
     return;
   }
+
+  const forecastHtml = Array.isArray(clima.forecast) && clima.forecast.length > 0
+    ? `
+      <div class="clima-forecast" aria-label="Pronóstico próximos 5 días">
+        <div class="clima-forecast-title">Próximos 5 días</div>
+        <div class="clima-forecast-grid">
+          ${clima.forecast.map(day => `
+            <div class="clima-day-pill" title="${escapeHtml(day.weatherLabel)}${day.precipSum >= 1 ? ` · Lluvia: ${day.precipSum.toFixed(1)} mm` : ''}">
+              <span class="clima-day-name">${escapeHtml(formatForecastDay(day.date))}</span>
+              <span class="clima-day-icon" aria-hidden="true">${day.weatherIcon}</span>
+              <div class="clima-day-temps">
+                <span class="clima-day-max">${day.tempMax !== null ? `${day.tempMax}°` : '-'}</span>
+                <span class="clima-day-min">${day.tempMin !== null ? `${day.tempMin}°` : '-'}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `
+    : '';
 
   container.innerHTML = `
     <div class="card clima-card">
@@ -345,6 +375,7 @@ function renderClimaWidget(clima, fromCache) {
           <div>ST: <strong>${clima.apparentTemp}°</strong></div>
         </div>
       </div>
+      ${forecastHtml}
       <div class="clima-meta">
         <span>💨 Viento: ${clima.windSpeed} km/h</span>
         <span>🌬️ Ráfagas: ${clima.windGusts} km/h</span>
@@ -361,6 +392,14 @@ function escapeHtml(text = '') {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function cleanPasoDetalleLine(linea) {
+  return String(linea)
+    .replace(/\by\s+de\s+y\b/gi, 'y')
+    .replace(/\bhrs\.?\b/gi, 'hs')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function getPasoDetalleIcon(linea) {
@@ -412,7 +451,7 @@ function renderPasoFronterizoWidget(paso) {
 
   const detalleLineas = (paso.detalle || '')
     .split(/\r?\n/)
-    .map(l => l.trim())
+    .map(l => cleanPasoDetalleLine(l))
     .filter(Boolean);
 
   const detalleHtml = detalleLineas.length > 0
