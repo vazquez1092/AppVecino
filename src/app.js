@@ -5,6 +5,7 @@ import { avisosService } from './services/avisosService.js';
 import { comerciosService } from './services/comerciosService.js';
 import { climaService } from './services/climaService.js';
 import { fronteraService } from './services/fronteraService.js';
+import { combustiblesService } from './services/combustiblesService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -14,11 +15,15 @@ let allFarmacias = [];
 let allTelefonos = [];
 let allComercios = [];
 let selectedRubro = 'Todos';
+let latestClima = null;
+let latestCombustibles = null;
+let combustiblesFromCache = false;
 
 // --- Inicialización de la Aplicación ---
 document.addEventListener('DOMContentLoaded', () => {
   initDateAndNetwork();
   initNavigation();
+  initCombustibleModal();
   initAudioPlayerSubscriber();
   loadAllData();
   registerPWA();
@@ -38,10 +43,10 @@ function initDateAndNetwork() {
     if (!networkBadge) return;
     if (navigator.onLine) {
       networkBadge.className = 'network-badge';
-      networkBadge.innerHTML = '<span class="status-dot"></span> Online';
+      networkBadge.innerHTML = '<span class="status-dot"></span> <span class="network-label">Online</span>';
     } else {
       networkBadge.className = 'network-badge offline';
-      networkBadge.innerHTML = '<span class="status-dot"></span> Modo Offline';
+      networkBadge.innerHTML = '<span class="status-dot"></span> <span class="network-label">Offline</span>';
     }
   };
 
@@ -74,7 +79,168 @@ function switchTab(tabId) {
     sec.classList.toggle('active', sec.id === `view-${tabId}`);
   });
 
+  // Mostrar clima en el encabezado en todas las pestañas menos Inicio
+  updateHeaderClimaChip();
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateHeaderClimaChip() {
+  const chip = document.getElementById('header-clima-chip');
+  if (!chip) return;
+
+  if (currentTab === 'inicio' || !latestClima) {
+    chip.style.display = 'none';
+    return;
+  }
+
+  chip.style.display = 'inline-flex';
+  chip.innerHTML = `<span aria-hidden="true">${latestClima.weatherIcon}</span><span>${latestClima.temp}°C</span>`;
+  chip.title = `${latestClima.weatherLabel} · Máx ${latestClima.tempMax ?? '-'}° / Mín ${latestClima.tempMin ?? '-'}° · Viento ${latestClima.windSpeed} km/h`;
+}
+
+// --- Modal y Pill de Combustible en Tiempo Real ---
+function formatPrecioARS(valor) {
+  const num = Number(valor);
+  if (!Number.isFinite(num)) return '-';
+  return `$ ${Math.round(num).toLocaleString('es-AR')}`;
+}
+
+function initCombustibleModal() {
+  const btnOpen = document.getElementById('header-combustible-btn');
+  const modal = document.getElementById('combustible-modal');
+  const btnClose = document.getElementById('btn-close-combustible');
+  const btnRefresh = document.getElementById('btn-refresh-combustible');
+
+  if (!btnOpen || !modal) return;
+
+  const openModal = () => {
+    modal.hidden = false;
+    btnOpen.setAttribute('aria-expanded', 'true');
+    renderCombustibleModal();
+  };
+
+  const closeModal = () => {
+    modal.hidden = true;
+    btnOpen.setAttribute('aria-expanded', 'false');
+  };
+
+  btnOpen.addEventListener('click', openModal);
+  if (btnClose) btnClose.addEventListener('click', closeModal);
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  if (btnRefresh) {
+    btnRefresh.addEventListener('click', async () => {
+      btnRefresh.disabled = true;
+      btnRefresh.textContent = '⏳';
+      await loadCombustibles(true);
+      btnRefresh.disabled = false;
+      btnRefresh.textContent = '↻';
+    });
+  }
+}
+
+async function loadCombustibles(forceRefresh = false) {
+  const textEl = document.getElementById('header-combustible-text');
+  if (textEl && !latestCombustibles) {
+    textEl.textContent = 'Nafta...';
+  }
+
+  const { data, fromCache } = await combustiblesService.getCombustibles(forceRefresh);
+  latestCombustibles = data || null;
+  combustiblesFromCache = Boolean(fromCache);
+
+  renderHeaderCombustible();
+  const modal = document.getElementById('combustible-modal');
+  if (modal && !modal.hidden) {
+    renderCombustibleModal();
+  }
+}
+
+function renderHeaderCombustible() {
+  const textEl = document.getElementById('header-combustible-text');
+  const btn = document.getElementById('header-combustible-btn');
+  if (!textEl || !btn) return;
+
+  const dest = latestCombustibles?.destacado;
+  if (dest && Number.isFinite(dest.min)) {
+    const labelCorto = dest.key === 'super' ? 'Súper' : dest.nombre;
+    textEl.innerHTML = `<span class="fuel-chip-label">${escapeHtml(labelCorto)}</span> <strong>${formatPrecioARS(dest.min)}</strong>`;
+    btn.title = `${dest.nombre} desde ${formatPrecioARS(dest.min)} (${dest.estacionMin}) · Tocá para ver todas las estaciones de Junín de los Andes`;
+  } else {
+    textEl.textContent = 'Combustible';
+    btn.title = 'Ver precios de combustible en Junín de los Andes';
+  }
+}
+
+function renderCombustibleModal() {
+  const body = document.getElementById('combustible-modal-body');
+  if (!body) return;
+
+  if (!latestCombustibles || !Array.isArray(latestCombustibles.estaciones) || latestCombustibles.estaciones.length === 0) {
+    body.innerHTML = `
+      <div class="fuel-empty">
+        <p>No se pudieron cargar los precios en surtidor en este momento.</p>
+        <p style="font-size:12px;color:var(--color-text-muted);margin-top:4px;">Verificá tu conexión o tocá actualizar (↻) para reintentar.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const { resumen = [], estaciones = [], actualizado_en } = latestCombustibles;
+  const fechaTexto = formatFechaArgentina(actualizado_en);
+
+  const resumenHtml = resumen.length > 0
+    ? `
+      <div class="fuel-summary-grid">
+        ${resumen.slice(0, 4).map(item => `
+          <div class="fuel-summary-pill">
+            <span class="fuel-summary-name">${escapeHtml(item.nombre)}</span>
+            <strong class="fuel-summary-price">${formatPrecioARS(item.min)}</strong>
+            <span class="fuel-summary-station">Desde · ${escapeHtml(item.estacionMin)}</span>
+          </div>
+        `).join('')}
+      </div>
+    `
+    : '';
+
+  const estacionesHtml = estaciones.map(est => `
+    <div class="fuel-station-card">
+      <div class="fuel-station-head">
+        <div>
+          <span class="fuel-brand-badge">${escapeHtml(est.bandera)}</span>
+          <h4 class="fuel-station-name">${escapeHtml(est.nombre)}</h4>
+          <p class="fuel-station-addr">📍 ${escapeHtml(est.direccion)}</p>
+        </div>
+      </div>
+      <div class="fuel-prices-grid">
+        ${est.precios.map(p => `
+          <div class="fuel-price-row">
+            <span class="fuel-prod-name">${escapeHtml(p.nombre)}</span>
+            <strong class="fuel-prod-val">${formatPrecioARS(p.precio)}</strong>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  body.innerHTML = `
+    ${resumenHtml}
+    <div class="fuel-stations-list">
+      ${estacionesHtml}
+    </div>
+    <div class="fuel-modal-footer">
+      <span>Actualizado: ${escapeHtml(fechaTexto)}${combustiblesFromCache ? ' · Caché' : ''}</span>
+      <span>Fuente: Secretaría de Energía (Res. 314/2016)</span>
+    </div>
+  `;
 }
 
 // 3. Suscriptor del Mini-Reproductor Fijo
@@ -126,6 +292,9 @@ function initAudioPlayerSubscriber() {
 
 // 4. Carga de datos mediante servicios
 async function loadAllData() {
+  // Carga no bloqueante de combustibles en tiempo real para el header
+  loadCombustibles();
+
   const [climaRes, pasoRes] = await Promise.all([
     climaService.getClima(),
     fronteraService.getEstadoPaso('mamuil_malal'),
@@ -135,7 +304,9 @@ async function loadAllData() {
     loadComercios()
   ]);
 
+  latestClima = climaRes.data || null;
   renderClimaWidget(climaRes.data, climaRes.fromCache);
+  updateHeaderClimaChip();
   renderPasoFronterizoWidget(pasoRes.data);
 
   const autoAlerts = [

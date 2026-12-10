@@ -32,8 +32,19 @@
         </div>
       </div>
 
-      <div id="network-badge" class="network-badge">
-        <span class="status-dot"></span> Online
+      <div class="header-status-group">
+        <!-- Clima compacto: aparece solo en pestañas distintas a Inicio -->
+        <div id="header-clima-chip" class="header-chip header-clima-chip" style="display:none;" aria-label="Clima actual en Junín de los Andes"></div>
+
+        <!-- Combustible en tiempo real (Estaciones de Junín de los Andes) -->
+        <button type="button" id="header-combustible-btn" class="header-chip header-fuel-chip" aria-haspopup="dialog" aria-expanded="false" title="Ver precios de combustible en estaciones de Junín de los Andes">
+          <span aria-hidden="true">⛽</span>
+          <span id="header-combustible-text">Nafta...</span>
+        </button>
+
+        <div id="network-badge" class="network-badge">
+          <span class="status-dot"></span> <span class="network-label">Online</span>
+        </div>
       </div>
     </header>
 
@@ -222,6 +233,25 @@
         <span>Guía y Teléfonos</span>
       </button>
     </nav>
+
+    <!-- Modal de Precios de Combustible en Junín de los Andes -->
+    <div id="combustible-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="combustible-modal-title" hidden>
+      <div class="modal-sheet">
+        <div class="modal-header">
+          <div>
+            <h3 id="combustible-modal-title" class="modal-title">⛽ Combustible en Junín de los Andes</h3>
+            <p class="modal-subtitle">Precios vigentes en surtidor · Secretaría de Energía</p>
+          </div>
+          <div class="modal-header-actions">
+            <button type="button" id="btn-refresh-combustible" class="modal-icon-btn" title="Actualizar precios" aria-label="Actualizar precios">↻</button>
+            <button type="button" id="btn-close-combustible" class="modal-icon-btn" title="Cerrar" aria-label="Cerrar ventana">✕</button>
+          </div>
+        </div>
+        <div id="combustible-modal-body" class="modal-body">
+          <p style="font-size:13px;color:var(--color-text-muted);">Consultando estaciones de servicio...</p>
+        </div>
+      </div>
+    </div>
 
   </div>
 

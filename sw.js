@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infojunin-core-v4';
+const CACHE_NAME = 'infojunin-core-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS_TO_CACHE = [
   './src/services/comerciosService.js',
   './src/services/climaService.js',
   './src/services/fronteraService.js',
+  './src/services/combustiblesService.js',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
 ];
@@ -42,9 +43,13 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Ignorar peticiones de audio streaming o supabase rest
+  // Ignorar peticiones externas, audio streaming o endpoints dinámicos /api/
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin || event.request.destination === 'audio') {
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.startsWith('/api/') ||
+    event.request.destination === 'audio'
+  ) {
     return;
   }
 
