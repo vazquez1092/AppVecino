@@ -2,10 +2,9 @@ import { radiosService } from './services/radiosService.js';
 import { farmaciasService } from './services/farmaciasService.js';
 import { telefonosService } from './services/telefonosService.js';
 import { avisosService } from './services/avisosService.js';
-import { comerciosService } from './services/comerciosService.js';
 import { climaService } from './services/climaService.js';
 import { fronteraService } from './services/fronteraService.js';
-import { combustiblesService } from './services/combustiblesService.js';
+import { dondeComerService } from './services/dondeComerService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -13,17 +12,16 @@ let currentTab = 'inicio';
 let allRadios = [];
 let allFarmacias = [];
 let allTelefonos = [];
-let allComercios = [];
+let allDondeComer = [];
+let dondeComerRubros = [];
 let selectedRubro = 'Todos';
+let searchDondeComerQuery = '';
 let latestClima = null;
-let latestCombustibles = null;
-let combustiblesFromCache = false;
 
 // --- Inicialización de la Aplicación ---
 document.addEventListener('DOMContentLoaded', () => {
   initDateAndNetwork();
   initNavigation();
-  initCombustibleModal();
   initAudioPlayerSubscriber();
   loadAllData();
   registerPWA();
@@ -99,168 +97,6 @@ function updateHeaderClimaChip() {
   chip.title = `${latestClima.weatherLabel} · Máx ${latestClima.tempMax ?? '-'}° / Mín ${latestClima.tempMin ?? '-'}° · Viento ${latestClima.windSpeed} km/h`;
 }
 
-// --- Modal y Pill de Combustible en Tiempo Real ---
-function formatPrecioARS(valor) {
-  const num = Number(valor);
-  if (!Number.isFinite(num)) return '-';
-  return `$ ${Math.round(num).toLocaleString('es-AR')}`;
-}
-
-function initCombustibleModal() {
-  const btnOpen = document.getElementById('header-combustible-btn');
-  const modal = document.getElementById('combustible-modal');
-  const btnClose = document.getElementById('btn-close-combustible');
-  const btnRefresh = document.getElementById('btn-refresh-combustible');
-
-  if (!btnOpen || !modal) return;
-
-  const openModal = () => {
-    modal.hidden = false;
-    btnOpen.setAttribute('aria-expanded', 'true');
-    renderCombustibleModal();
-  };
-
-  const closeModal = () => {
-    modal.hidden = true;
-    btnOpen.setAttribute('aria-expanded', 'false');
-  };
-
-  btnOpen.addEventListener('click', openModal);
-  if (btnClose) btnClose.addEventListener('click', closeModal);
-
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeModal();
-  });
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !modal.hidden) closeModal();
-  });
-
-  if (btnRefresh) {
-    btnRefresh.addEventListener('click', async () => {
-      btnRefresh.disabled = true;
-      btnRefresh.textContent = '⏳';
-      await loadCombustibles(true);
-      btnRefresh.disabled = false;
-      btnRefresh.textContent = '↻';
-    });
-  }
-}
-
-async function loadCombustibles(forceRefresh = false) {
-  const textEl = document.getElementById('header-combustible-text');
-  if (textEl && !latestCombustibles) {
-    textEl.textContent = 'Nafta...';
-  }
-
-  const { data, fromCache } = await combustiblesService.getCombustibles(forceRefresh);
-  latestCombustibles = data || null;
-  combustiblesFromCache = Boolean(fromCache);
-
-  renderHeaderCombustible();
-  const modal = document.getElementById('combustible-modal');
-  if (modal && !modal.hidden) {
-    renderCombustibleModal();
-  }
-}
-
-function renderHeaderCombustible() {
-  const textEl = document.getElementById('header-combustible-text');
-  const btn = document.getElementById('header-combustible-btn');
-  if (!textEl || !btn) return;
-
-  const dest = latestCombustibles?.destacado;
-  if (dest && Number.isFinite(dest.min)) {
-    const labelCorto = dest.key === 'super' ? 'Súper' : dest.nombre;
-    textEl.innerHTML = `<span class="fuel-chip-label">${escapeHtml(labelCorto)}</span> <strong>${formatPrecioARS(dest.min)}</strong>`;
-    btn.title = `${dest.nombre} desde ${formatPrecioARS(dest.min)} (${dest.estacionMin}) · Tocá para ver todas las estaciones de Junín de los Andes`;
-  } else {
-    textEl.textContent = 'Combustible';
-    btn.title = 'Ver precios de combustible en Junín de los Andes';
-  }
-}
-
-function renderCombustibleModal() {
-  const body = document.getElementById('combustible-modal-body');
-  if (!body) return;
-
-  if (!latestCombustibles || !Array.isArray(latestCombustibles.estaciones) || latestCombustibles.estaciones.length === 0) {
-    body.innerHTML = `
-      <div class="fuel-empty">
-        <p>No se pudieron cargar los precios en surtidor en este momento.</p>
-        <p style="font-size:12px;color:var(--color-text-muted);margin-top:4px;">Verificá tu conexión o tocá actualizar (↻) para reintentar.</p>
-      </div>
-    `;
-    return;
-  }
-
-  const { resumen = [], estaciones = [], actualizado_en, fuente } = latestCombustibles;
-  const fechaTexto = formatFechaArgentina(actualizado_en);
-
-  const formatVigencia = (f) => {
-    if (!f) return '';
-    const d = new Date(f);
-    if (Number.isNaN(d.getTime())) return String(f).slice(0, 10);
-    return d.toLocaleDateString('es-AR', {
-      timeZone: 'America/Argentina/Buenos_Aires',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric'
-    });
-  };
-
-  const resumenHtml = resumen.length > 0
-    ? `
-      <div class="fuel-summary-grid">
-        ${resumen.slice(0, 4).map(item => `
-          <div class="fuel-summary-pill">
-            <span class="fuel-summary-name">${escapeHtml(item.nombre)}</span>
-            <strong class="fuel-summary-price">${formatPrecioARS(item.min)}</strong>
-            <span class="fuel-summary-station">Desde · ${escapeHtml(item.estacionMin)}</span>
-          </div>
-        `).join('')}
-      </div>
-    `
-    : '';
-
-  const estacionesHtml = estaciones.map(est => {
-    const vig = formatVigencia(est.fechaVigencia);
-    return `
-      <div class="fuel-station-card">
-        <div class="fuel-station-head">
-          <div>
-            <span class="fuel-brand-badge">${escapeHtml(est.bandera)}</span>
-            <h4 class="fuel-station-name">${escapeHtml(est.nombre)}</h4>
-            <p class="fuel-station-addr">📍 ${escapeHtml(est.direccion)}${vig ? ` · Vigente desde ${escapeHtml(vig)}` : ''}</p>
-          </div>
-        </div>
-        <div class="fuel-prices-grid">
-          ${est.precios.map(p => `
-            <div class="fuel-price-row">
-              <div>
-                <div class="fuel-prod-name">${escapeHtml(p.nombre)}</div>
-                ${p.productoOriginal ? `<div style="font-size:10.5px;color:var(--color-text-muted);opacity:0.8;">${escapeHtml(p.productoOriginal)}</div>` : ''}
-              </div>
-              <strong class="fuel-prod-val">${formatPrecioARS(p.precio)}</strong>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  body.innerHTML = `
-    ${resumenHtml}
-    <div class="fuel-stations-list">
-      ${estacionesHtml}
-    </div>
-    <div class="fuel-modal-footer">
-      <span>Consultado: ${escapeHtml(fechaTexto)}${combustiblesFromCache ? ' · Caché' : ''}</span>
-      <span>Fuente: ${escapeHtml(fuente || 'Naftas.com.ar · Secretaría de Energía')}</span>
-    </div>
-  `;
-}
-
 // 3. Suscriptor del Mini-Reproductor Fijo
 function initAudioPlayerSubscriber() {
   const playerBar = document.getElementById('sticky-player');
@@ -310,16 +146,15 @@ function initAudioPlayerSubscriber() {
 
 // 4. Carga de datos mediante servicios
 async function loadAllData() {
-  // Carga no bloqueante de combustibles en tiempo real para el header
-  loadCombustibles();
+  // Carga no bloqueante de la guía gastronómica oficial (Turismo Junín de los Andes)
+  loadDondeComer();
 
   const [climaRes, pasoRes] = await Promise.all([
     climaService.getClima(),
     fronteraService.getEstadoPaso('mamuil_malal'),
     renderFarmaciaTurno(),
     loadRadios(),
-    loadTelefonos(),
-    loadComercios()
+    loadTelefonos()
   ]);
 
   latestClima = climaRes.data || null;
@@ -784,66 +619,113 @@ async function loadTelefonos() {
   }
 }
 
-// --- RENDERIZADO: Guía Comercial con Filtro por Rubro ---
-async function loadComercios() {
+// --- RENDERIZADO: Dónde Comer (Fuente oficial Turismo Junín de los Andes) ---
+async function loadDondeComer() {
   const container = document.getElementById('comercios-list');
-  const rubrosFilterContainer = document.getElementById('comercios-rubros');
+  const countEl = document.getElementById('donde-comer-count');
+  const searchInput = document.getElementById('search-donde-comer');
 
-  const { data: comercios } = await comerciosService.getComercios();
-  allComercios = comercios || [];
-
-  if (rubrosFilterContainer) {
-    const rubros = ['Todos', ...new Set(allComercios.map(c => c.rubro).filter(Boolean))];
-    rubrosFilterContainer.innerHTML = rubros.map(r => `
-      <button class="rubro-chip ${r === selectedRubro ? 'active' : ''}" onclick="window.filterRubro('${r}')" style="
-        border:1px solid var(--color-border);
-        background:${r === selectedRubro ? 'var(--color-primary)' : 'var(--color-surface)'};
-        color:${r === selectedRubro ? '#fff' : 'var(--color-text-main)'};
-        border-radius:var(--radius-full);
-        padding:6px 14px;
-        font-size:12px;
-        font-weight:700;
-        cursor:pointer;
-        white-space:nowrap;
-      ">${r}</button>
-    `).join('');
+  if (searchInput && !searchInput.dataset.bound) {
+    searchInput.dataset.bound = 'true';
+    searchInput.addEventListener('input', (e) => {
+      searchDondeComerQuery = e.target.value.trim().toLowerCase();
+      renderDondeComerList();
+    });
   }
 
-  renderComerciosList();
-}
+  const { data } = await dondeComerService.getLocales();
+  allDondeComer = data?.locales || [];
+  dondeComerRubros = data?.rubros || [];
 
-function renderComerciosList() {
-  const container = document.getElementById('comercios-list');
-  if (!container) return;
+  if (countEl && allDondeComer.length > 0) {
+    countEl.textContent = `${allDondeComer.length} locales`;
+  }
 
-  const filtrados = selectedRubro === 'Todos' 
-    ? allComercios 
-    : allComercios.filter(c => c.rubro === selectedRubro);
-
-  if (filtrados.length === 0) {
-    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No hay comercios en este rubro.</p>`;
+  if (allDondeComer.length === 0 && container) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudo cargar el listado de Turismo de Junín de los Andes en este momento.</p>`;
     return;
   }
 
-  container.innerHTML = filtrados.map(c => `
-    <div class="card ${c.destacado ? 'card-destacado' : ''}" style="${c.destacado ? 'border: 1.5px solid #F59E0B;' : ''}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-        <div>
-          <span style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">${c.rubro}</span>
-          <h4 style="font-size:16px;font-weight:800;color:var(--color-text-main);">${c.nombre}</h4>
-        </div>
-        ${c.destacado ? `<span style="background:#FEF3C7;color:#D97706;font-size:10px;font-weight:800;padding:2px 8px;border-radius:var(--radius-full);">DESTACADO</span>` : ''}
-      </div>
-      ${c.descripcion ? `<p style="font-size:13px;color:#475569;margin-top:6px;">${c.descripcion}</p>` : ''}
-      ${c.direccion ? `<p style="font-size:12px;color:var(--color-text-muted);margin-top:4px;">📍 ${c.direccion}</p>` : ''}
-      
-      <div class="action-grid" style="margin-top:10px;">
-        ${c.telefono ? `<a href="tel:${c.telefono}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
-        ${c.whatsapp ? `<a href="https://wa.me/${c.whatsapp}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
-        ${c.instagram ? `<a href="https://instagram.com/${c.instagram.replace('@', '')}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📸 Instagram</a>` : ''}
-      </div>
-    </div>
+  renderDondeComerRubros();
+  renderDondeComerList();
+}
+
+function renderDondeComerRubros() {
+  const rubrosFilterContainer = document.getElementById('comercios-rubros');
+  if (!rubrosFilterContainer) return;
+
+  const chips = [
+    { nombre: 'Todos', cantidad: allDondeComer.length },
+    ...dondeComerRubros
+  ];
+
+  rubrosFilterContainer.innerHTML = chips.map(item => `
+    <button type="button" class="rubro-chip ${item.nombre === selectedRubro ? 'active' : ''}" data-rubro="${escapeHtml(item.nombre)}">
+      ${escapeHtml(item.nombre)} (${item.cantidad})
+    </button>
   `).join('');
+
+  rubrosFilterContainer.querySelectorAll('.rubro-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedRubro = btn.dataset.rubro || 'Todos';
+      renderDondeComerRubros();
+      renderDondeComerList();
+    });
+  });
+}
+
+function renderDondeComerList() {
+  const container = document.getElementById('comercios-list');
+  if (!container) return;
+
+  const q = searchDondeComerQuery;
+  const filtrados = allDondeComer.filter(local => {
+    const matchRubro = selectedRubro === 'Todos' || (Array.isArray(local.rubros) && local.rubros.includes(selectedRubro));
+    if (!matchRubro) return false;
+    if (!q) return true;
+    const haystack = `${local.nombre} ${local.direccion || ''} ${(local.rubros || []).join(' ')}`.toLowerCase();
+    return haystack.includes(q);
+  });
+
+  if (filtrados.length === 0) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se encontraron locales gastronómicos con ese filtro.</p>`;
+    return;
+  }
+
+  container.innerHTML = filtrados.map(local => {
+    const rubrosLabel = (local.rubros || ['Gastronomía']).join(' · ');
+    const socialBtn = local.instagramUrl
+      ? `<a href="${escapeHtml(local.instagramUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📸 Instagram</a>`
+      : (local.facebookUrl
+        ? `<a href="${escapeHtml(local.facebookUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📘 Facebook</a>`
+        : (local.webUrl ? `<a href="${escapeHtml(local.webUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🌐 Web</a>` : ''));
+
+    return `
+      <div class="card gastro-card">
+        <div>
+          <div class="gastro-card-head">
+            <div>
+              <span class="gastro-rubros">${escapeHtml(rubrosLabel)}</span>
+              <h4 class="gastro-name">${escapeHtml(local.nombre)}</h4>
+            </div>
+            ${local.reservaPrevia ? `<span class="gastro-reserva-badge">RESERVA PREVIA</span>` : ''}
+          </div>
+          ${local.direccion ? `<p class="gastro-addr">📍 ${escapeHtml(local.direccion)}</p>` : ''}
+        </div>
+
+        <div class="gastro-actions">
+          ${local.telefono ? `<a href="tel:${escapeHtml(local.telefono)}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
+          ${local.whatsappUrl ? `<a href="${escapeHtml(local.whatsappUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
+          ${local.googleMapsUrl ? `<a href="${escapeHtml(local.googleMapsUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🗺️ Mapa</a>` : ''}
+          ${socialBtn}
+        </div>
+      </div>
+    `;
+  }).join('') + `
+    <div class="gastro-source-note">
+      Datos oficiales de Turismo de Junín de los Andes (junindelosandes.tur.ar)
+    </div>
+  `;
 }
 
 // --- Métodos accesibles desde onclick del HTML ---
@@ -861,11 +743,6 @@ window.toggleFav = (radioId) => {
   allRadios = allRadios.map(r => ({ ...r, isFavorite: favs.has(r.id) }));
   renderRadiosView();
   renderInicioFavorites();
-};
-
-window.filterRubro = (rubro) => {
-  selectedRubro = rubro;
-  loadComercios();
 };
 
 // 5. Registro de Service Worker para PWA

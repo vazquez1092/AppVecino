@@ -140,33 +140,7 @@ body {
   border: 1px solid #BAE6FD;
 }
 
-.header-fuel-chip {
-  background: #FFFBEB;
-  color: #92400E;
-  border: 1px solid #FDE68A;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background-color 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
-}
-
-.header-fuel-chip:hover {
-  background: #FEF3C7;
-  border-color: #F59E0B;
-}
-
-.header-fuel-chip:active {
-  transform: scale(0.97);
-}
-
-.fuel-chip-label {
-  font-weight: 600;
-  opacity: 0.9;
-}
-
 @media (max-width: 440px) {
-  .fuel-chip-label {
-    display: none;
-  }
   .network-badge .network-label {
     display: none;
   }
@@ -1185,223 +1159,109 @@ body {
 }
 
 /* ==========================================================================
-   MODAL DE COMBUSTIBLES (JUNÍN DE LOS ANDES)
+   DÓNDE COMER (GUÍA GASTRONÓMICA OFICIAL)
    ========================================================================== */
 
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(3px);
+.rubros-bar {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 12px;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 10px;
+  margin-bottom: 14px;
 }
 
-.modal-backdrop[hidden] {
-  display: none;
-}
-
-.modal-sheet {
-  width: 100%;
-  max-width: 640px;
-  max-height: 86vh;
+.rubro-chip {
+  border: 1px solid var(--color-border);
   background: var(--color-surface);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
+  color: var(--color-text-main);
+  border-radius: var(--radius-full);
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.rubro-chip:hover {
+  border-color: var(--color-primary);
+}
+
+.rubro-chip.active {
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border-color: var(--color-primary);
+}
+
+.gastro-card {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  animation: fadeIn 0.2s ease forwards;
+  justify-content: space-between;
+  gap: 10px;
 }
 
-@media (min-width: 768px) {
-  .modal-backdrop {
-    align-items: center;
-    padding: 24px;
-  }
-}
-
-.modal-header {
+.gastro-card-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--color-border);
-  background: #F8FAFC;
+  gap: 8px;
 }
 
-.modal-title {
-  font-size: 17px;
+.gastro-rubros {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.gastro-name {
+  font-size: 16px;
   font-weight: 800;
   color: var(--color-text-main);
-}
-
-.modal-subtitle {
-  font-size: 12px;
-  color: var(--color-text-muted);
   margin-top: 2px;
 }
 
-.modal-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.modal-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface);
-  color: var(--color-text-main);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.modal-icon-btn:hover {
-  background: #F1F5F9;
-}
-
-.modal-body {
-  padding: 16px 18px;
-  overflow-y: auto;
-}
-
-.fuel-summary-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-@media (min-width: 600px) {
-  .fuel-summary-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-.fuel-summary-pill {
-  background: #FFFBEB;
+.gastro-reserva-badge {
+  background: var(--color-warning-bg);
+  color: #B45309;
   border: 1px solid #FDE68A;
-  border-radius: var(--radius-sm);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.fuel-summary-name {
-  font-size: 11px;
-  font-weight: 700;
-  color: #92400E;
-  text-transform: uppercase;
-}
-
-.fuel-summary-price {
-  font-size: 17px;
-  font-weight: 900;
-  color: var(--color-text-main);
-}
-
-.fuel-summary-station {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-
-.fuel-stations-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.fuel-station-card {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 14px;
-  background: var(--color-surface);
-}
-
-.fuel-brand-badge {
-  display: inline-block;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  text-transform: uppercase;
   padding: 2px 8px;
   border-radius: var(--radius-full);
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-  margin-bottom: 4px;
-}
-
-.fuel-station-name {
-  font-size: 15px;
-  font-weight: 800;
-  color: var(--color-text-main);
-}
-
-.fuel-station-addr {
-  font-size: 12px;
-  color: var(--color-text-muted);
-  margin-top: 2px;
-}
-
-.fuel-prices-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--color-border);
-}
-
-.fuel-price-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: var(--radius-sm);
-  background: #F8FAFC;
-}
-
-.fuel-prod-name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-muted);
-}
-
-.fuel-prod-val {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--color-text-main);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
-.fuel-modal-footer {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--color-border);
+.gastro-addr {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.gastro-actions {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.gastro-actions .btn-action {
+  flex: 1 1 calc(50% - 6px);
+  min-height: 38px;
+  flex-direction: row;
+  gap: 5px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.gastro-source-note {
+  grid-column: 1 / -1;
   font-size: 11.5px;
   color: var(--color-text-muted);
+  text-align: right;
+  padding-top: 4px;
 }
 
-.fuel-empty {
-  text-align: center;
-  padding: 24px 12px;
-  font-size: 14px;
-  color: var(--color-text-main);
-}
 
