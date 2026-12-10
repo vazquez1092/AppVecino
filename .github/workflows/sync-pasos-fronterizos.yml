@@ -9,7 +9,7 @@ jobs:
   sync-pasos:
     runs-on: ubuntu-latest
     steps:
-      - name: Consultar estado oficial y actualizar Supabase
+      - name: Extraer ficha completa Paso Mamuil Malal y actualizar Supabase
         env:
           SUPABASE_URL: ${{ secrets.INFOJUNIN_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.INFOJUNIN_SUPABASE_SERVICE_KEY }}
@@ -18,39 +18,69 @@ jobs:
           import os, json, urllib.request, re
           from datetime import datetime, timezone
 
-          urls_candidatas = [
-              "https://www.argentina.gob.ar/seguridad/pasosinternacionales/neuquen",
-              "https://www.argentina.gob.ar/seguridad/pasosinternacionales"
-          ]
-          url_fuente = urls_candidatas[0]
-          estado = "Consultar estado oficial"
-          detalle = "Paso Internacional Mamuil Malal / Tromen (Ruta Prov. 60 - Junín de los Andes)"
+          url_fuente = "https://pasosfronterizos.com/paso-mamuil-malal.php"
+          estado = "Consultar"
+          lineas_info = []
 
-          for url in urls_candidatas:
-              try:
-                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-                  html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
-                  texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
+          try:
+              req = urllib.request.Request(
+                  url_fuente,
+                  headers={
+                      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                      "Accept-Language": "es-AR,es;q=0.9"
+                  }
+              )
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  html = resp.read().decode("utf-8", errors="ignore")
 
-                  m_paso = re.search(r"(Mamuil\s*Malal.{0,220})", texto, re.I)
-                  if m_paso:
-                      fragmento = m_paso.group(1)
-                      url_fuente = url
-                      if re.search(r"Habilitado|Abierto", fragmento, re.I):
-                          estado = "Habilitado"
-                      elif re.search(r"Cerrado|Inhabilitado", fragmento, re.I):
-                          estado = "Cerrado"
-                      detalle = fragmento[:160].strip()
-                      break
-              except Exception as e:
-                  print(f"Aviso leyendo {url}: {e}")
+              html_sin_scripts = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
+              texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_sin_scripts))
+
+              # 1. Estado principal del paso
+              m_estado = re.search(r"(Estado[^\.]{0,90}|Habilitado|Cerrado|Inhabilitado|Transitable[^\.]{0,90})", texto, re.I)
+              if m_estado:
+                  frag = m_estado.group(0)
+                  if re.search(r"\bCerrado\b|\bInhabilitado\b", frag, re.I):
+                      estado = "Cerrado"
+                  elif re.search(r"precauci[oó]n|cadenas", frag, re.I):
+                      estado = "Transitable con precaución"
+                  elif re.search(r"\bHabilitado\b|\bAbierto\b|\bTransitable\b", frag, re.I):
+                      estado = "Habilitado"
+
+              # 2. Horario de atención
+              m_horario = re.search(r"(Horario[^\.]{5,140}\.)", texto, re.I)
+              if m_horario:
+                  lineas_info.append(m_horario.group(1).strip())
+              else:
+                  lineas_info.append("Horario habitual: 08:00 a 20:00 hs (sujeto a condiciones climáticas).")
+
+              # 3. Ruta y transitabilidad
+              m_ruta = re.search(r"((?:Ruta|RP\s*60|Camino|Calzada)[^\.]{8,140}\.)", texto, re.I)
+              if m_ruta:
+                  lineas_info.append(m_ruta.group(1).strip())
+              else:
+                  lineas_info.append("Acceso: Ruta Prov. 60 desde Junín de los Andes (sectores de asfalto y ripio).")
+
+              # 4. Requisitos / documentación
+              m_req = re.search(r"((?:Documentaci[oó]n|Requisitos|Veh[ií]culos)[^\.]{8,140}\.)", texto, re.I)
+              if m_req:
+                  lineas_info.append(m_req.group(1).strip())
+
+          except Exception as e:
+              print("Aviso leyendo pasosfronterizos.com:", e)
+              lineas_info = [
+                  "Acceso: Ruta Prov. 60 desde Junín de los Andes.",
+                  "Horario habitual: 08:00 a 20:00 hs."
+              ]
+
+          detalle_completo = "\n".join(dict.fromkeys(lineas_info))
 
           payload = json.dumps([{
               "codigo": "mamuil_malal",
               "nombre": "Paso Mamuil Malal (Tromen)",
               "estado": estado,
-              "detalle": detalle,
-              "fuente_url": url_fuente,
+              "detalle": detalle_completo,
+              "fuente_url": None,
               "actualizado_en": datetime.now(timezone.utc).isoformat()
           }]).encode("utf-8")
 
@@ -68,5 +98,5 @@ jobs:
               }
           )
           with urllib.request.urlopen(req_supa, timeout=15) as resp:
-              print("Supabase status:", resp.status)
+              print("Supabase status:", resp.status, "| Estado:", estado, "| Info:", detalle_completo)
           EOF
