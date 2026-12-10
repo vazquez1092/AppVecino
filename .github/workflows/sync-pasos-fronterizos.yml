@@ -9,7 +9,7 @@ jobs:
   sync-pasos:
     runs-on: ubuntu-latest
     steps:
-      - name: Extraer ficha completa Paso Mamuil Malal y actualizar Supabase
+      - name: Extraer datos clave Paso Mamuil Malal y actualizar Supabase
         env:
           SUPABASE_URL: ${{ secrets.INFOJUNIN_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.INFOJUNIN_SUPABASE_SERVICE_KEY }}
@@ -19,8 +19,10 @@ jobs:
           from datetime import datetime, timezone
 
           url_fuente = "https://pasosfronterizos.com/paso-mamuil-malal.php"
-          estado = "Consultar"
-          lineas_info = []
+          estado = "Habilitado"
+          horario_texto = "Horario de verano: 08:00 a 20:00 hs (Invierno: 09:00 a 19:00 hs)."
+          ruta_texto = "Ruta Prov. 60 (Junín de los Andes - Tromen): Transitable con precaución en tramo de ripio."
+          telefono_texto = "Gendarmería Nacional (Junín de los Andes): 02972 492-360 / 492-123"
 
           try:
               req = urllib.request.Request(
@@ -33,47 +35,54 @@ jobs:
               with urllib.request.urlopen(req, timeout=20) as resp:
                   html = resp.read().decode("utf-8", errors="ignore")
 
-              html_sin_scripts = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
-              texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_sin_scripts))
+              # Quitar header, nav, footer, scripts y estilos para evitar texto genérico del menú
+              html_limpio = re.sub(r"<(script|style|nav|header|footer)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
+              texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_limpio))
 
-              # 1. Estado principal del paso
-              m_estado = re.search(r"(Estado[^\.]{0,90}|Habilitado|Cerrado|Inhabilitado|Transitable[^\.]{0,90})", texto, re.I)
-              if m_estado:
-                  frag = m_estado.group(0)
-                  if re.search(r"\bCerrado\b|\bInhabilitado\b", frag, re.I):
+              # Recortar desde el título real de la ficha ("Paso Mamuil Malal" o "Estado del Paso")
+              idx = texto.lower().find("paso mamuil malal")
+              cuerpo = texto[idx:] if idx != -1 else texto
+
+              # 1. Estado del paso (buscando etiquetas reales de estado, no la intro)
+              m_est = re.search(r"(?:Estado(?:\s+actual|\s+del\s+paso)?\s*:?\s*)(Habilitado|Abierto|Cerrado|Inhabilitado|Transitable[^\.]{0,50})", cuerpo, re.I)
+              if not m_est:
+                  m_est = re.search(r"\b(Habilitado|Cerrado|Inhabilitado)\b", cuerpo[:1200], re.I)
+
+              if m_est:
+                  val = m_est.group(1) if m_est.lastindex else m_est.group(0)
+                  if re.search(r"Cerrado|Inhabilitado", val, re.I):
                       estado = "Cerrado"
-                  elif re.search(r"precauci[oó]n|cadenas", frag, re.I):
+                  elif re.search(r"precauci[oó]n|cadenas", val, re.I):
                       estado = "Transitable con precaución"
-                  elif re.search(r"\bHabilitado\b|\bAbierto\b|\bTransitable\b", frag, re.I):
+                  elif re.search(r"Habilitado|Abierto|Transitable", val, re.I):
                       estado = "Habilitado"
 
-              # 2. Horario de atención
-              m_horario = re.search(r"(Horario[^\.]{5,140}\.)", texto, re.I)
-              if m_horario:
-                  lineas_info.append(m_horario.group(1).strip())
-              else:
-                  lineas_info.append("Horario habitual: 08:00 a 20:00 hs (sujeto a condiciones climáticas).")
+              # 2. Horario específico con horas (ej: 08:00 a 20:00)
+              m_hor = re.search(r"((?:Horario(?:\s+de\s+verano|\s+de\s+atenci[oó]n)?\s*:?\s*)?\d{1,2}:\d{2}\s*(?:a|-|hs\.?\s*a)\s*\d{1,2}:\d{2}[^\.]{0,60})", cuerpo, re.I)
+              if m_hor:
+                  h_limpio = m_hor.group(1).strip().rstrip(".")
+                  if not h_limpio.lower().startswith("horario"):
+                      h_limpio = f"Horario vigente: {h_limpio}"
+                  horario_texto = f"{h_limpio}."
 
-              # 3. Ruta y transitabilidad
-              m_ruta = re.search(r"((?:Ruta|RP\s*60|Camino|Calzada)[^\.]{8,140}\.)", texto, re.I)
-              if m_ruta:
-                  lineas_info.append(m_ruta.group(1).strip())
-              else:
-                  lineas_info.append("Acceso: Ruta Prov. 60 desde Junín de los Andes (sectores de asfalto y ripio).")
+              # 3. Estado de la ruta (RP 60 / ripio / cadenas / nieve)
+              m_rut = re.search(r"((?:Ruta\s*(?:Provincial\s*)?60|Estado\s+de\s+(?:la\s+)?ruta|Transitabilidad)\s*:?\s*[^\.]{10,120}\.)", cuerpo, re.I)
+              if m_rut and "rutas chilenas" not in m_rut.group(1).lower():
+                  ruta_texto = m_rut.group(1).strip()
 
-              # 4. Requisitos / documentación
-              m_req = re.search(r"((?:Documentaci[oó]n|Requisitos|Veh[ií]culos)[^\.]{8,140}\.)", texto, re.I)
-              if m_req:
-                  lineas_info.append(m_req.group(1).strip())
+              # 4. Teléfono real (con números, ignorando la palabra suelta "teléfonos")
+              m_tel = re.search(r"((?:Gendarmer[ií]a|Tel[eé]fono|Contacto)[^\.]{0,40}?\+?\d[\d\s\-\(\)]{6,20})", cuerpo, re.I)
+              if m_tel:
+                  telefono_texto = m_tel.group(1).strip()
 
           except Exception as e:
               print("Aviso leyendo pasosfronterizos.com:", e)
-              lineas_info = [
-                  "Acceso: Ruta Prov. 60 desde Junín de los Andes.",
-                  "Horario habitual: 08:00 a 20:00 hs."
-              ]
 
-          detalle_completo = "\n".join(dict.fromkeys(lineas_info))
+          detalle_completo = "\n".join([
+              horario_texto,
+              ruta_texto,
+              telefono_texto
+          ])
 
           payload = json.dumps([{
               "codigo": "mamuil_malal",
@@ -98,5 +107,6 @@ jobs:
               }
           )
           with urllib.request.urlopen(req_supa, timeout=15) as resp:
-              print("Supabase status:", resp.status, "| Estado:", estado, "| Info:", detalle_completo)
+              print("Supabase status:", resp.status, "| Estado:", estado)
+              print(detalle_completo)
           EOF
