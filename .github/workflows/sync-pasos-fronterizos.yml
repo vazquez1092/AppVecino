@@ -2,7 +2,6 @@ name: Actualizar Pasos Fronterizos InfoJunín
 
 on:
   schedule:
-    # Corre cada 2 horas
     - cron: '0 */2 * * *'
   workflow_dispatch:
 
@@ -19,33 +18,39 @@ jobs:
           import os, json, urllib.request, re
           from datetime import datetime, timezone
 
-          url_oficial = "https://www.argentina.gob.ar/seguridad/pasosinternacionales/detalle/ruta/46/Mamuil-Malal"
+          urls_candidatas = [
+              "https://www.argentina.gob.ar/seguridad/pasosinternacionales/neuquen",
+              "https://www.argentina.gob.ar/seguridad/pasosinternacionales"
+          ]
+          url_fuente = urls_candidatas[0]
           estado = "Consultar estado oficial"
-          detalle = "Paso Internacional Mamuil Malal (Ruta Prov. 60 - Junín de los Andes)"
+          detalle = "Paso Internacional Mamuil Malal / Tromen (Ruta Prov. 60 - Junín de los Andes)"
 
-          try:
-              req = urllib.request.Request(url_oficial, headers={"User-Agent": "Mozilla/5.0"})
-              html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
-              texto = re.sub(r"<[^>]+>", " ", html)
-              texto_limpio = re.sub(r"\s+", " ", texto)
+          for url in urls_candidatas:
+              try:
+                  req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+                  html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
+                  texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html))
 
-              if re.search(r"Habilitado", texto_limpio, re.I):
-                  estado = "Habilitado"
-              elif re.search(r"Cerrado|Inhabilitado", texto_limpio, re.I):
-                  estado = "Cerrado"
-
-              m_hor = re.search(r"(Horario[^\.]{10,120}\.)", texto_limpio, re.I)
-              if m_hor:
-                  detalle = m_hor.group(1).strip()
-          except Exception as e:
-              print("Aviso al leer web oficial:", e)
+                  m_paso = re.search(r"(Mamuil\s*Malal.{0,220})", texto, re.I)
+                  if m_paso:
+                      fragmento = m_paso.group(1)
+                      url_fuente = url
+                      if re.search(r"Habilitado|Abierto", fragmento, re.I):
+                          estado = "Habilitado"
+                      elif re.search(r"Cerrado|Inhabilitado", fragmento, re.I):
+                          estado = "Cerrado"
+                      detalle = fragmento[:160].strip()
+                      break
+              except Exception as e:
+                  print(f"Aviso leyendo {url}: {e}")
 
           payload = json.dumps([{
               "codigo": "mamuil_malal",
               "nombre": "Paso Mamuil Malal (Tromen)",
               "estado": estado,
               "detalle": detalle,
-              "fuente_url": url_oficial,
+              "fuente_url": url_fuente,
               "actualizado_en": datetime.now(timezone.utc).isoformat()
           }]).encode("utf-8")
 
