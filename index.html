@@ -32,26 +32,6 @@
         </div>
       </div>
 
-      <!-- Navegación Desktop (>= 768px) -->
-      <nav class="desktop-nav" aria-label="Navegación principal">
-        <button class="nav-tab active" data-target="inicio">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-          <span>Inicio</span>
-        </button>
-        <button class="nav-tab" data-target="radios">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"></path></svg>
-          <span>Radios</span>
-        </button>
-        <button class="nav-tab" data-target="farmacias">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-          <span>Farmacias</span>
-        </button>
-        <button class="nav-tab" data-target="telefonos">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-          <span>Guía y Tel</span>
-        </button>
-      </nav>
-
       <div id="network-badge" class="network-badge">
         <span class="status-dot"></span> Online
       </div>
@@ -67,52 +47,56 @@
           <p class="view-desc">Información esencial de Junín de los Andes para hoy.</p>
         </div>
 
-        <div class="inicio-grid">
-          <!-- Columna Izquierda (Desktop): Farmacia de Turno + Clima y Paso Mamuil Malal -->
-          <div class="inicio-col-left">
-            <div id="hero-turno-inicio">
-              <div class="card card-turno-hero skeleton-box"></div>
-            </div>
+        <!-- Fila 1: Farmacia de Turno (izquierda) + Clima (derecha) -->
+        <div class="inicio-row inicio-row-top">
+          <div id="hero-turno-inicio" class="inicio-slot">
+            <div class="card card-turno-hero skeleton-box" style="min-height:190px;"></div>
+          </div>
 
-            <div class="clima-paso-grid">
-              <div id="widget-clima">
-                <div class="card skeleton-box" style="height:105px;"></div>
-              </div>
-              <div id="widget-paso-fronterizo" aria-live="polite">
-                <div class="card paso-card">
-                  <div class="paso-header">
-                    <div>
-                      <span class="paso-kicker">Paso Fronterizo</span>
-                      <h4 class="paso-title">Paso Mamuil Malal (Tromen)</h4>
-                    </div>
-                    <span class="skeleton" style="width:110px;height:26px;border-radius:9999px;"></span>
+          <div id="widget-clima" class="inicio-slot">
+            <div class="card clima-card skeleton-box" style="min-height:190px;"></div>
+          </div>
+        </div>
+
+        <!-- Fila 2: Avisos y Alertas (izquierda) + Teléfonos de Emergencia (derecha) -->
+        <div class="inicio-row inicio-row-bottom">
+          <div class="inicio-panel">
+            <h3 class="section-heading">Avisos y Alertas</h3>
+            <div id="widget-paso-fronterizo" aria-live="polite">
+              <div class="card paso-card">
+                <div class="paso-header">
+                  <div>
+                    <span class="paso-kicker">Paso Fronterizo</span>
+                    <h4 class="paso-title">Paso Mamuil Malal (Tromen)</h4>
                   </div>
-                  <div class="paso-detalle-list">
-                    <div class="skeleton skeleton-text" style="width:92%;margin-bottom:0;"></div>
-                    <div class="skeleton skeleton-text" style="width:84%;margin-bottom:0;"></div>
-                  </div>
+                  <span class="skeleton" style="width:110px;height:26px;border-radius:9999px;"></span>
+                </div>
+                <div class="paso-detalle-list">
+                  <div class="skeleton skeleton-text" style="width:92%;margin-bottom:0;"></div>
+                  <div class="skeleton skeleton-text" style="width:84%;margin-bottom:0;"></div>
                 </div>
               </div>
             </div>
-          </div>
-
-          <!-- Columna Derecha (Desktop): Avisos y Alertas + Radios Favoritas -->
-          <div class="inicio-col-right">
-            <div style="margin: 0 0 10px 0;">
-              <h3 style="font-size: 17px; font-weight:800; color:var(--color-text-main);">Avisos y Alertas</h3>
-            </div>
             <div id="inicio-avisos-list">
-              <div class="skeleton-box" style="height:70px;"></div>
-            </div>
-
-            <div style="margin: 22px 0 10px 0; display:flex; justify-content:space-between; align-items:center;">
-              <h3 style="font-size: 17px; font-weight:800; color:var(--color-primary);">Mis Radios Favoritas</h3>
-              <span style="font-size:12px; color:var(--color-text-muted);">Acceso rápido</span>
-            </div>
-            <div id="inicio-fav-radios">
               <div class="skeleton-box" style="height:60px;"></div>
             </div>
           </div>
+
+          <div class="inicio-panel">
+            <h3 class="section-heading">Teléfonos de Emergencia</h3>
+            <div id="inicio-emergencias-card">
+              <div class="card emergencias-inicio-card skeleton-box" style="min-height:190px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Radios Favoritas (solo visible si el vecino guardó alguna) -->
+        <div id="inicio-fav-radios-section" style="display:none; margin-top:20px;">
+          <div style="margin: 0 0 10px 0; display:flex; justify-content:space-between; align-items:center;">
+            <h3 class="section-heading" style="margin-bottom:0; color:var(--color-primary);">Mis Radios Favoritas</h3>
+            <span style="font-size:12px; color:var(--color-text-muted);">Acceso rápido</span>
+          </div>
+          <div id="inicio-fav-radios" class="cards-grid-2"></div>
         </div>
       </section>
 
@@ -216,8 +200,8 @@
       <button id="player-btn-toggle" class="player-btn-play" aria-label="Reproducir o pausar">▶</button>
     </div>
 
-    <!-- Barra de Navegación Inferior (4 Tabs) -->
-    <nav class="bottom-nav">
+    <!-- Barra de Navegación Inferior (4 Tabs - visible en móvil y desktop) -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
       <button class="nav-tab active" data-target="inicio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
         <span>Inicio</span>
@@ -235,7 +219,7 @@
 
       <button class="nav-tab" data-target="telefonos">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-        <span>Guía y Tel</span>
+        <span>Guía y Teléfonos</span>
       </button>
     </nav>
 

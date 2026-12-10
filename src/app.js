@@ -139,8 +139,7 @@ async function loadAllData() {
   renderPasoFronterizoWidget(pasoRes.data);
 
   const autoAlerts = [
-    ...climaService.buildAutoAlerts(climaRes.data),
-    ...(fronteraService.buildAutoAlert(pasoRes.data) ? [fronteraService.buildAutoAlert(pasoRes.data)] : [])
+    ...climaService.buildAutoAlerts(climaRes.data)
   ];
   await renderAvisos(autoAlerts);
 }
@@ -395,20 +394,18 @@ function renderRadiosView(filter = '') {
 }
 
 function renderInicioFavorites() {
+  const section = document.getElementById('inicio-fav-radios-section');
   const container = document.getElementById('inicio-fav-radios');
   if (!container) return;
 
   const favs = allRadios.filter(r => r.isFavorite);
   if (favs.length === 0) {
-    container.innerHTML = `
-      <div class="card" style="text-align:center;padding:16px;">
-        <p style="font-size:13px;color:var(--color-text-muted);">No tienes radios favoritas guardadas.</p>
-        <button onclick="document.querySelector('[data-target=radios]').click()" style="margin-top:8px;background:none;border:none;color:var(--color-primary);font-weight:700;cursor:pointer;">Explorar emisoras</button>
-      </div>
-    `;
+    if (section) section.style.display = 'none';
+    container.innerHTML = '';
     return;
   }
 
+  if (section) section.style.display = 'block';
   const { currentRadio, state } = audioPlayerService.getStatus();
 
   container.innerHTML = favs.map(radio => {
@@ -417,8 +414,8 @@ function renderInicioFavorites() {
       <div class="radio-item ${isPlayingThis ? 'is-playing' : ''}" style="margin-bottom:8px;">
         <div class="radio-info" onclick="window.playRadio('${radio.id}')" style="cursor:pointer;">
           <div class="radio-meta">
-            <h4>${radio.nombre}</h4>
-            <p>${radio.frecuencia}</p>
+            <h4>${escapeHtml(radio.nombre)}</h4>
+            <p>${escapeHtml(radio.frecuencia || 'FM Junín')}</p>
           </div>
         </div>
         <button class="btn-play-sm" onclick="window.playRadio('${radio.id}')">
@@ -438,7 +435,7 @@ async function renderAvisos(autoAlerts = []) {
   const combined = [...autoAlerts, ...(avisos || [])];
 
   if (combined.length === 0) {
-    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);">No hay alertas vigentes hoy en Junín.</p>`;
+    container.innerHTML = '';
     return;
   }
 
@@ -457,6 +454,69 @@ async function renderAvisos(autoAlerts = []) {
   }).join('');
 }
 
+function findEmergencyContact(list, regex, shortFallback, defaultName, icon) {
+  const match = list.find(t =>
+    regex.test(t.nombre || '') ||
+    (shortFallback && String(t.telefono_corto || '').trim() === shortFallback)
+  );
+  if (match) {
+    const corto = String(match.telefono_corto || shortFallback || '').trim();
+    const largo = String(match.telefono_largo || '').trim();
+    return {
+      icon,
+      nombre: match.nombre,
+      corto,
+      largo: largo && largo !== corto ? largo : '',
+      telHref: corto || largo
+    };
+  }
+  return {
+    icon,
+    nombre: defaultName,
+    corto: shortFallback,
+    largo: '',
+    telHref: shortFallback
+  };
+}
+
+function renderInicioEmergencias(telefonos = []) {
+  const container = document.getElementById('inicio-emergencias-card');
+  if (!container) return;
+
+  const contactos = [
+    findEmergencyContact(telefonos, /polic[ií]a|comisar[ií]a/i, '101', 'Policía', '🚓'),
+    findEmergencyContact(telefonos, /bombero/i, '100', 'Bomberos Voluntarios', '🚒'),
+    findEmergencyContact(telefonos, /hospital|salud|ambulancia|emergencia.*m[eé]d/i, '107', 'Hospital Local', '🏥')
+  ];
+
+  container.innerHTML = `
+    <div class="card emergencias-inicio-card">
+      <span class="emergencias-kicker">Guardias 24 hs · Junín de los Andes</span>
+      <div class="emergencias-list">
+        ${contactos.map(c => `
+          <div class="emergencia-row">
+            <div class="emergencia-info">
+              <div class="emergencia-icon" aria-hidden="true">${c.icon}</div>
+              <div>
+                <div class="emergencia-name">${escapeHtml(c.nombre)}</div>
+                ${c.largo ? `<a href="tel:${escapeHtml(c.largo)}" class="emergencia-largo">☎️ ${escapeHtml(c.largo)}</a>` : ''}
+              </div>
+            </div>
+            <a href="tel:${escapeHtml(c.telHref)}" class="emergencia-call-btn" aria-label="Llamar a ${escapeHtml(c.nombre)}">
+              📞 ${escapeHtml(c.corto || 'Llamar')}
+            </a>
+          </div>
+        `).join('')}
+      </div>
+      <div class="emergencias-footer">
+        <button type="button" class="emergencias-more-btn" onclick="document.querySelector('[data-target=telefonos]').click()">
+          Ver guía completa y más teléfonos →
+        </button>
+      </div>
+    </div>
+  `;
+}
+
 // --- RENDERIZADO: Teléfonos de Emergencia y Guía ---
 async function loadTelefonos() {
   const emergencyContainer = document.getElementById('emergency-shortcuts');
@@ -464,6 +524,9 @@ async function loadTelefonos() {
 
   const { data: telefonos } = await telefonosService.getTelefonos();
   allTelefonos = telefonos || [];
+
+  // Tarjeta rápida en Inicio (Policía, Bomberos y Hospital)
+  renderInicioEmergencias(allTelefonos);
 
   // 1. Accesos directos de emergencia
   const emergencias = allTelefonos.filter(t => t.categoria === 'Emergencias' || t.telefono_corto);

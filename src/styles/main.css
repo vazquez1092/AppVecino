@@ -780,37 +780,166 @@ body {
   flex-wrap: wrap;
 }
 
-/* Navegación Desktop dentro del Header (oculta en móvil) */
-.desktop-nav {
-  display: none;
-  gap: 6px;
-  align-items: center;
+/* Títulos de sección en Inicio */
+.section-heading {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  margin: 0 0 10px 0;
 }
 
-.desktop-nav .nav-tab {
-  flex: none;
-  height: auto;
-  flex-direction: row;
-  padding: 8px 14px;
-  border-radius: var(--radius-full);
-  font-size: 14px;
-  gap: 6px;
-}
-
-.desktop-nav .nav-tab.active {
-  background: var(--color-primary-light);
-  color: var(--color-primary);
-}
-
-.desktop-nav .nav-tab.active svg {
-  transform: none;
-}
-
-/* Grillas de contenido (1 col en móvil, multi-col en desktop) */
-.inicio-grid {
+/* Filas 2x2 de Inicio (1 col en móvil, 2 cols en desktop) */
+.inicio-row {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 14px;
+}
+
+.inicio-row-top {
+  margin-bottom: 18px;
+}
+
+.inicio-slot {
+  display: flex;
+  flex-direction: column;
+}
+
+.inicio-slot > .card {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.inicio-panel {
+  min-width: 0;
+}
+
+/* Tarjeta de Teléfonos de Emergencia en Inicio */
+.emergencias-inicio-card {
+  border-left: 5px solid var(--color-alert-red);
+  background: linear-gradient(135deg, #FFFFFF 75%, #FEF2F2 100%);
+  margin-bottom: 0;
+}
+
+.emergencias-kicker {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-alert-red);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  margin-bottom: 10px;
+}
+
+.emergencias-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.emergencia-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid #FECACA;
+  border-radius: var(--radius-sm);
+}
+
+.emergencia-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.emergencia-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--color-alert-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.emergencia-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  line-height: 1.25;
+}
+
+.emergencia-largo {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  margin-top: 2px;
+}
+
+.emergencia-largo:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.emergencia-call-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 82px;
+  min-height: 40px;
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--color-alert-red);
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 900;
+  text-decoration: none;
+  flex-shrink: 0;
+  transition: opacity 0.15s ease, transform 0.1s ease;
+}
+
+.emergencia-call-btn:hover {
+  opacity: 0.92;
+}
+
+.emergencia-call-btn:active {
+  transform: scale(0.97);
+}
+
+.emergencias-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #FECACA;
+  text-align: right;
+}
+
+.emergencias-more-btn {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.emergencias-more-btn:hover {
+  text-decoration: underline;
+}
+
+.bottom-nav .nav-tab span {
+  text-transform: uppercase;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+  line-height: 1.15;
+  text-align: center;
 }
 
 .cards-grid-2,
@@ -837,29 +966,75 @@ body {
     border-radius: 0 0 var(--radius-md) var(--radius-md);
   }
 
-  .desktop-nav {
-    display: flex;
+  .content-area {
+    padding: 24px 28px;
+    padding-bottom: 145px; /* Espacio para el menú inferior y reproductor */
   }
 
   .bottom-nav {
-    display: none;
+    display: flex;
+    max-width: 1152px;
+    height: 68px;
+    padding: 8px 20px;
+    gap: 12px;
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-left: 1px solid var(--color-border);
+    border-right: 1px solid var(--color-border);
+    box-shadow: 0 -4px 18px rgba(15, 23, 42, 0.08);
   }
 
-  .content-area {
-    padding: 24px 28px;
-    padding-bottom: 100px; /* Sólo espacio para el reproductor ancho */
+  .bottom-nav .nav-tab {
+    flex-direction: row;
+    height: 46px;
+    gap: 8px;
+    border-radius: var(--radius-full);
+    padding: 0 18px;
+  }
+
+  .bottom-nav .nav-tab span {
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+  }
+
+  .bottom-nav .nav-tab:hover {
+    background: #F1F5F9;
+    color: var(--color-primary);
+  }
+
+  .bottom-nav .nav-tab.active {
+    background: var(--color-primary-light);
+    color: var(--color-primary);
+  }
+
+  .bottom-nav .nav-tab.active svg {
+    transform: none;
   }
 
   .sticky-player {
-    bottom: 0;
+    bottom: 68px;
     max-width: 1152px;
     border-radius: var(--radius-md) var(--radius-md) 0 0;
     padding: 12px 28px;
   }
 
-  .inicio-grid {
-    grid-template-columns: 1.05fr 0.95fr;
-    gap: 24px;
+  .inicio-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .inicio-row-top {
+    align-items: stretch;
+    margin-bottom: 24px;
+  }
+
+  .inicio-row-top .clima-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .inicio-row-bottom {
     align-items: start;
   }
 
