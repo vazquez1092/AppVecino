@@ -320,7 +320,7 @@ export const adminFrontera = {
     }
   },
 
-  async updatePaso({ codigo = 'mamuil_malal', nombre = 'Paso Mamuil Malal (Tromen)', estado, detalle, fuente_url }) {
+  async updatePaso({ codigo = 'mamuil_malal', nombre = 'Paso Mamuil Malal (Tromen)', estado, detalle }) {
     try {
       const { data, error } = await supabase
         .from('pasos_fronterizos')
@@ -329,7 +329,7 @@ export const adminFrontera = {
           nombre,
           estado,
           detalle,
-          fuente_url: fuente_url || null,
+          fuente_url: null,
           actualizado_en: new Date().toISOString()
         }, { onConflict: 'codigo' })
         .select()

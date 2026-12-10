@@ -18,7 +18,7 @@ export const fronteraService = {
 
       const { data, error } = await supabase
         .from('pasos_fronterizos')
-        .select('codigo, nombre, estado, detalle, fuente_url, actualizado_en')
+        .select('codigo, nombre, estado, detalle, actualizado_en')
         .eq('codigo', codigo)
         .maybeSingle();
 
@@ -33,9 +33,8 @@ export const fronteraService = {
       const fallback = storageService.getCache(CACHE_KEY) || {
         codigo: 'mamuil_malal',
         nombre: 'Paso Mamuil Malal (Tromen)',
-        estado: 'Consultar estado oficial',
-        detalle: 'Verificar habilitación antes de viajar.',
-        fuente_url: 'https://www.argentina.gob.ar/seguridad/pasosinternacionales',
+        estado: 'Transitable con precaución',
+        detalle: 'Horario habitual: 08:00 a 20:00 hs (sujeto a condiciones climáticas).\nAcceso: Ruta Prov. 60 desde Junín de los Andes (sectores de asfalto y ripio).',
         actualizado_en: null
       };
       return { data: fallback, fromCache: true };
@@ -44,9 +43,8 @@ export const fronteraService = {
       const cached = storageService.getCache(CACHE_KEY) || {
         codigo: 'mamuil_malal',
         nombre: 'Paso Mamuil Malal (Tromen)',
-        estado: 'Consultar estado oficial',
-        detalle: 'Sin conexión para verificar estado en vivo.',
-        fuente_url: 'https://www.argentina.gob.ar/seguridad/pasosinternacionales',
+        estado: 'Transitable con precaución',
+        detalle: 'Sin conexión para verificar el estado en vivo.\nAcceso: Ruta Prov. 60 desde Junín de los Andes.',
         actualizado_en: null
       };
       return { data: cached, fromCache: true };
@@ -59,13 +57,12 @@ export const fronteraService = {
   buildAutoAlert(paso) {
     if (!paso || !paso.estado) return null;
     const est = paso.estado.toLowerCase();
-    if (est.includes('cerrado') || est.includes('precaución') || est.includes('precaucion') || est.includes('restringido')) {
+    if (est.includes('cerrado') || est.includes('inhabilitado') || est.includes('precaución') || est.includes('precaucion') || est.includes('restringido')) {
       return {
         id: 'auto-paso-fronterizo',
         tipo: 'Alerta',
         titulo: `${paso.nombre}: ${paso.estado}`,
-        contenido: paso.detalle || 'Consultar estado oficial antes de emprender viaje hacia Chile.',
-        fuente_url: paso.fuente_url,
+        contenido: paso.detalle || 'Verificar condiciones de transitabilidad antes de emprender viaje hacia Chile.',
         isAuto: true
       };
     }

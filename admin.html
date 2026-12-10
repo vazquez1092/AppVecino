@@ -260,22 +260,20 @@
       <section id="tab-avisos" class="tab-panel">
         <div class="panel-card">
           <h2>🏔️ Estado Paso Mamuil Malal (Control Rápido)</h2>
-          <form id="form-paso-fronterizo" class="form-grid" style="align-items:end;">
-            <div class="form-group" style="margin-bottom:0;">
-              <label for="paso-estado">Estado</label>
-              <select id="paso-estado" required>
-                <option value="Habilitado">Habilitado</option>
-                <option value="Consultar estado oficial">Consultar estado oficial</option>
-                <option value="Cerrado">Cerrado</option>
-              </select>
+          <form id="form-paso-fronterizo">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="paso-estado">Estado</label>
+                <select id="paso-estado" required>
+                  <option value="Habilitado">Habilitado</option>
+                  <option value="Transitable con precaución">Transitable con precaución</option>
+                  <option value="Cerrado">Cerrado</option>
+                </select>
+              </div>
             </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label for="paso-detalle">Detalle / Horario</label>
-              <input type="text" id="paso-detalle" placeholder="Ej. Habilitado de 08:00 a 19:00 hs">
-            </div>
-            <div class="form-group" style="margin-bottom:0;">
-              <label for="paso-fuente">URL Fuente Oficial</label>
-              <input type="url" id="paso-fuente" placeholder="https://www.argentina.gob.ar/...">
+            <div class="form-group">
+              <label for="paso-detalle">Detalle informativo (una línea por ítem)</label>
+              <textarea id="paso-detalle" rows="3" placeholder="Horario habitual: 08:00 a 20:00 hs&#10;Acceso: Ruta Prov. 60 transitable&#10;Requisitos: DNI o pasaporte vigente"></textarea>
             </div>
             <button type="submit" class="btn btn-primary">Actualizar Paso</button>
           </form>

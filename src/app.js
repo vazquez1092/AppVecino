@@ -184,38 +184,94 @@ function renderClimaWidget(clima, fromCache) {
   `;
 }
 
+function escapeHtml(text = '') {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getPasoDetalleIcon(linea) {
+  const txt = linea.toLowerCase();
+  if (/horario|atenci[oó]n|abierto de|apertura|cierre/.test(txt)) return '🕒';
+  if (/ruta|rp\s*60|camino|calzada|acceso|asfalto|ripio|cadena|nieve|hielo|transit/.test(txt)) return '🛣️';
+  if (/requisito|documentaci[oó]n|veh[ií]culo|aduana|migraci[oó]n|dni|pasaporte|seguro|patente/.test(txt)) return '📋';
+  if (/\d{1,2}:\d{2}|\bhs\b/.test(txt)) return '🕒';
+  return 'ℹ️';
+}
+
+function formatFechaArgentina(isoDate) {
+  if (!isoDate) return 'Sin verificación reciente';
+  const fecha = new Date(isoDate);
+  if (Number.isNaN(fecha.getTime())) return 'Sin verificación reciente';
+  return `${fecha.toLocaleString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  })} hs`;
+}
+
 function renderPasoFronterizoWidget(paso) {
   const container = document.getElementById('widget-paso-fronterizo');
   if (!container || !paso) return;
 
   const est = (paso.estado || '').toLowerCase();
-  let badgeClass = 'consultar';
-  let icon = '⚠️';
-  if (est.includes('habilitado')) {
-    badgeClass = 'habilitado';
-    icon = '🟢';
-  } else if (est.includes('cerrado')) {
+  let badgeClass = 'precaucion';
+  let cardToneClass = 'paso-precaucion';
+  let statusIcon = '⚠️';
+
+  if (est.includes('cerrado') || est.includes('inhabilitado')) {
     badgeClass = 'cerrado';
-    icon = '🔴';
+    cardToneClass = 'paso-cerrado';
+    statusIcon = '🔴';
+  } else if (est.includes('precaución') || est.includes('precaucion') || est.includes('restringido') || est.includes('consultar')) {
+    badgeClass = 'precaucion';
+    cardToneClass = 'paso-precaucion';
+    statusIcon = '⚠️';
+  } else if (est.includes('habilitado') || est.includes('abierto') || est.includes('transitable')) {
+    badgeClass = 'habilitado';
+    cardToneClass = 'paso-habilitado';
+    statusIcon = '🟢';
   }
 
-  const fechaAct = paso.actualizado_en
-    ? new Date(paso.actualizado_en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-    : 'Reciente';
+  const detalleLineas = (paso.detalle || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+
+  const detalleHtml = detalleLineas.length > 0
+    ? `
+      <ul class="paso-detalle-list">
+        ${detalleLineas.map(linea => `
+          <li class="paso-detalle-item">
+            <span class="paso-detalle-icon" aria-hidden="true">${getPasoDetalleIcon(linea)}</span>
+            <span class="paso-detalle-text">${escapeHtml(linea)}</span>
+          </li>
+        `).join('')}
+      </ul>
+    `
+    : '';
+
+  const fechaAct = formatFechaArgentina(paso.actualizado_en);
 
   container.innerHTML = `
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+    <div class="card paso-card ${cardToneClass}">
+      <div class="paso-header">
         <div>
-          <span style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">Paso Fronterizo</span>
-          <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${paso.nombre}</h4>
+          <span class="paso-kicker">Paso Fronterizo · Argentina / Chile</span>
+          <h4 class="paso-title">${escapeHtml(paso.nombre || 'Paso Mamuil Malal (Tromen)')}</h4>
         </div>
-        <span class="paso-badge ${badgeClass}">${icon} ${paso.estado}</span>
+        <span class="paso-badge ${badgeClass}">${statusIcon} ${escapeHtml(paso.estado || 'Consultar')}</span>
       </div>
-      ${paso.detalle ? `<p style="font-size:13px;color:var(--color-text-muted);margin-top:6px;">${paso.detalle}</p>` : ''}
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap;">
-        <span style="font-size:11px;color:var(--color-text-muted);">Actualizado: ${fechaAct}</span>
-        ${paso.fuente_url ? `<a href="${paso.fuente_url}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">Ver fuente oficial →</a>` : ''}
+      ${detalleHtml}
+      <div class="paso-footer">
+        <span>Última verificación: ${escapeHtml(fechaAct)}</span>
       </div>
     </div>
   `;
@@ -391,12 +447,11 @@ async function renderAvisos(autoAlerts = []) {
     return `
       <div class="card aviso-card ${tipoClass}">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <span class="aviso-tag ${tipoClass}">${aviso.tipo}</span>
+          <span class="aviso-tag ${tipoClass}">${escapeHtml(aviso.tipo || 'Aviso')}</span>
           ${aviso.isAuto ? `<span style="font-size:10px;font-weight:700;color:var(--color-text-muted);">AUTOMÁTICA</span>` : ''}
         </div>
-        <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${aviso.titulo}</h4>
-        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;">${aviso.contenido}</p>
-        ${aviso.fuente_url ? `<a href="${aviso.fuente_url}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">Fuente oficial →</a>` : ''}
+        <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${escapeHtml(aviso.titulo || '')}</h4>
+        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;white-space:pre-line;">${escapeHtml(aviso.contenido || '')}</p>
       </div>
     `;
   }).join('');
