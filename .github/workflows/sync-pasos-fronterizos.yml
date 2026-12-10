@@ -1,0 +1,67 @@
+name: Actualizar Pasos Fronterizos InfoJunín
+
+on:
+  schedule:
+    # Corre cada 2 horas
+    - cron: '0 */2 * * *'
+  workflow_dispatch:
+
+jobs:
+  sync-pasos:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar estado oficial y actualizar Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.INFOJUNIN_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.INFOJUNIN_SUPABASE_SERVICE_KEY }}
+        run: |
+          python3 - << 'EOF'
+          import os, json, urllib.request, re
+          from datetime import datetime, timezone
+
+          url_oficial = "https://www.argentina.gob.ar/seguridad/pasosinternacionales/detalle/ruta/46/Mamuil-Malal"
+          estado = "Consultar estado oficial"
+          detalle = "Paso Internacional Mamuil Malal (Ruta Prov. 60 - Junín de los Andes)"
+
+          try:
+              req = urllib.request.Request(url_oficial, headers={"User-Agent": "Mozilla/5.0"})
+              html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="ignore")
+              texto = re.sub(r"<[^>]+>", " ", html)
+              texto_limpio = re.sub(r"\s+", " ", texto)
+
+              if re.search(r"Habilitado", texto_limpio, re.I):
+                  estado = "Habilitado"
+              elif re.search(r"Cerrado|Inhabilitado", texto_limpio, re.I):
+                  estado = "Cerrado"
+
+              m_hor = re.search(r"(Horario[^\.]{10,120}\.)", texto_limpio, re.I)
+              if m_hor:
+                  detalle = m_hor.group(1).strip()
+          except Exception as e:
+              print("Aviso al leer web oficial:", e)
+
+          payload = json.dumps([{
+              "codigo": "mamuil_malal",
+              "nombre": "Paso Mamuil Malal (Tromen)",
+              "estado": estado,
+              "detalle": detalle,
+              "fuente_url": url_oficial,
+              "actualizado_en": datetime.now(timezone.utc).isoformat()
+          }]).encode("utf-8")
+
+          supa_url = os.environ["SUPABASE_URL"].rstrip("/")
+          supa_key = os.environ["SUPABASE_KEY"]
+          req_supa = urllib.request.Request(
+              f"{supa_url}/rest/v1/pasos_fronterizos?on_conflict=codigo",
+              data=payload,
+              method="POST",
+              headers={
+                  "apikey": supa_key,
+                  "Authorization": f"Bearer {supa_key}",
+                  "Content-Type": "application/json",
+                  "Prefer": "resolution=merge-duplicates"
+              }
+          )
+          with urllib.request.urlopen(req_supa, timeout=15) as resp:
+              print("Supabase status:", resp.status)
+          EOF
