@@ -194,8 +194,20 @@ function renderCombustibleModal() {
     return;
   }
 
-  const { resumen = [], estaciones = [], actualizado_en } = latestCombustibles;
+  const { resumen = [], estaciones = [], actualizado_en, fuente } = latestCombustibles;
   const fechaTexto = formatFechaArgentina(actualizado_en);
+
+  const formatVigencia = (f) => {
+    if (!f) return '';
+    const d = new Date(f);
+    if (Number.isNaN(d.getTime())) return String(f).slice(0, 10);
+    return d.toLocaleDateString('es-AR', {
+      timeZone: 'America/Argentina/Buenos_Aires',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
 
   const resumenHtml = resumen.length > 0
     ? `
@@ -211,25 +223,31 @@ function renderCombustibleModal() {
     `
     : '';
 
-  const estacionesHtml = estaciones.map(est => `
-    <div class="fuel-station-card">
-      <div class="fuel-station-head">
-        <div>
-          <span class="fuel-brand-badge">${escapeHtml(est.bandera)}</span>
-          <h4 class="fuel-station-name">${escapeHtml(est.nombre)}</h4>
-          <p class="fuel-station-addr">📍 ${escapeHtml(est.direccion)}</p>
+  const estacionesHtml = estaciones.map(est => {
+    const vig = formatVigencia(est.fechaVigencia);
+    return `
+      <div class="fuel-station-card">
+        <div class="fuel-station-head">
+          <div>
+            <span class="fuel-brand-badge">${escapeHtml(est.bandera)}</span>
+            <h4 class="fuel-station-name">${escapeHtml(est.nombre)}</h4>
+            <p class="fuel-station-addr">📍 ${escapeHtml(est.direccion)}${vig ? ` · Vigente desde ${escapeHtml(vig)}` : ''}</p>
+          </div>
+        </div>
+        <div class="fuel-prices-grid">
+          ${est.precios.map(p => `
+            <div class="fuel-price-row">
+              <div>
+                <div class="fuel-prod-name">${escapeHtml(p.nombre)}</div>
+                ${p.productoOriginal ? `<div style="font-size:10.5px;color:var(--color-text-muted);opacity:0.8;">${escapeHtml(p.productoOriginal)}</div>` : ''}
+              </div>
+              <strong class="fuel-prod-val">${formatPrecioARS(p.precio)}</strong>
+            </div>
+          `).join('')}
         </div>
       </div>
-      <div class="fuel-prices-grid">
-        ${est.precios.map(p => `
-          <div class="fuel-price-row">
-            <span class="fuel-prod-name">${escapeHtml(p.nombre)}</span>
-            <strong class="fuel-prod-val">${formatPrecioARS(p.precio)}</strong>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 
   body.innerHTML = `
     ${resumenHtml}
@@ -237,8 +255,8 @@ function renderCombustibleModal() {
       ${estacionesHtml}
     </div>
     <div class="fuel-modal-footer">
-      <span>Actualizado: ${escapeHtml(fechaTexto)}${combustiblesFromCache ? ' · Caché' : ''}</span>
-      <span>Fuente: Secretaría de Energía (Res. 314/2016)</span>
+      <span>Consultado: ${escapeHtml(fechaTexto)}${combustiblesFromCache ? ' · Caché' : ''}</span>
+      <span>Fuente: ${escapeHtml(fuente || 'Naftas.com.ar · Secretaría de Energía')}</span>
     </div>
   `;
 }
