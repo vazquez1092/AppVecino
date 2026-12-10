@@ -1,0 +1,628 @@
+/* ==========================================================================
+   InfoJunín - Paleta Cordillerana & Diseño Mobile-First Accesible
+   ========================================================================== */
+
+:root {
+  --color-bg: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-border: #E2E8F0;
+  --color-text-main: #0F172A;
+  --color-text-muted: #64748B;
+  
+  /* Identidad cordillerana */
+  --color-primary: #0F4C81;         /* Azul Cordillerano */
+  --color-primary-light: #E0F2FE;
+  --color-primary-hover: #0C3D68;
+  
+  --color-accent-green: #15803D;    /* Verde Bosque / Turno Activo */
+  --color-accent-green-bg: #DCFCE7;
+  
+  --color-alert-red: #DC2626;       /* Rojo Alerta / Emergencias */
+  --color-alert-bg: #FEE2E2;
+
+  --color-warning-amber: #D97706;
+  --color-warning-bg: #FEF3C7;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 9999px;
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 10px 25px -5px rgba(15, 23, 42, 0.12);
+
+  --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --touch-target: 44px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--color-bg);
+  color: var(--color-text-main);
+  line-height: 1.5;
+  font-size: 16px;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==========================================================================
+   LAYOUT PRINCIPAL
+   ========================================================================== */
+
+#app-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  max-width: 520px;
+  margin: 0 auto;
+  position: relative;
+  background-color: var(--color-bg);
+  box-shadow: 0 0 40px rgba(0,0,0,0.06);
+}
+
+/* Header Superior */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  padding: 12px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  backdrop-filter: blur(10px);
+}
+
+.brand-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.brand-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--color-primary);
+  letter-spacing: -0.5px;
+}
+
+.brand-subtitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.network-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+  transition: all 0.3s ease;
+}
+
+.network-badge.offline {
+  background: var(--color-warning-bg);
+  color: var(--color-warning-amber);
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* Área de Contenido Scrolleable */
+.content-area {
+  flex: 1;
+  padding: 18px 16px;
+  padding-bottom: 155px; /* Espacio para que el Sticky Player y Bottom Nav no tapen nada */
+}
+
+/* Sección de Vistas */
+.view-section {
+  display: none;
+  animation: fadeIn 0.25s ease forwards;
+}
+
+.view-section.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Títulos de pantalla */
+.view-header {
+  margin-bottom: 18px;
+}
+
+.view-title {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  letter-spacing: -0.5px;
+}
+
+.view-desc {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+/* ==========================================================================
+   TARJETAS Y COMPONENTES
+   ========================================================================== */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  transition: box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+/* Tarjeta destacada Farmacia de Turno */
+.card-turno-hero {
+  border-left: 6px solid var(--color-accent-green);
+  background: linear-gradient(135deg, #FFFFFF 75%, #F0FDF4 100%);
+  box-shadow: var(--shadow-md);
+}
+
+.badge-turno {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--color-accent-green-bg);
+  color: var(--color-accent-green);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  margin-bottom: 8px;
+}
+
+.turno-farmacia-nombre {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.turno-direccion {
+  font-size: 14px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.turno-horario {
+  margin: 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #166534;
+  background: #F0FDF4;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  display: inline-block;
+}
+
+/* Botones táctiles grandes */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.btn-action {
+  min-height: var(--touch-target);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 8px 4px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.1s;
+}
+
+.btn-action:active {
+  transform: scale(0.97);
+}
+
+.btn-action-maps {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.btn-action-call {
+  background: #F1F5F9;
+  color: var(--color-text-main);
+  border-color: var(--color-border);
+}
+
+.btn-action-wsp {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+/* Tarjeta Radio */
+.radio-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: 10px;
+}
+
+.radio-item.is-playing {
+  border-color: var(--color-primary);
+  background: #F0F9FF;
+}
+
+.radio-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.radio-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: #E2E8F0;
+  flex-shrink: 0;
+}
+
+.radio-meta h4 {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.radio-meta p {
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.radio-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-fav {
+  background: none;
+  border: none;
+  font-size: 22px;
+  cursor: pointer;
+  padding: 8px;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  color: #CBD5E1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btn-fav.active {
+  color: #F59E0B;
+}
+
+.btn-play-sm {
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: #FFFFFF;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+/* Tarjetas de Avisos */
+.aviso-card {
+  border-left: 4px solid var(--color-primary);
+}
+
+.aviso-card.Alerta {
+  border-left-color: var(--color-alert-red);
+}
+
+.aviso-card.Corte-de-calle {
+  border-left-color: var(--color-warning-amber);
+}
+
+.aviso-tag {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+  display: inline-block;
+}
+
+.aviso-tag.Alerta { color: var(--color-alert-red); }
+.aviso-tag.Corte-de-calle { color: var(--color-warning-amber); }
+.aviso-tag.Trámite { color: var(--color-primary); }
+.aviso-tag.Evento { color: var(--color-accent-green); }
+
+/* Teléfonos de Emergencia Directos */
+.emergency-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.emergency-btn {
+  background: var(--color-alert-bg);
+  border: 1px solid #FECACA;
+  border-radius: var(--radius-md);
+  padding: 12px;
+  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 64px;
+}
+
+.emergency-num {
+  font-size: 22px;
+  font-weight: 900;
+  color: var(--color-alert-red);
+}
+
+.emergency-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #991B1B;
+}
+
+/* Buscador y Filtros */
+.search-bar {
+  width: 100%;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  padding: 0 14px;
+  font-size: 15px;
+  background: var(--color-surface);
+  margin-bottom: 14px;
+}
+
+.search-bar:focus {
+  outline: none;
+  border-color: var(--color-primary);
+}
+
+/* ==========================================================================
+   MINI-REPRODUCTOR STICKY BOTTOM
+   ========================================================================== */
+
+.sticky-player {
+  position: fixed;
+  bottom: 64px; /* Justo arriba del Bottom Nav */
+  left: 0;
+  right: 0;
+  max-width: 520px;
+  margin: 0 auto;
+  background: #0F172A;
+  color: #FFFFFF;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 50;
+  box-shadow: 0 -4px 16px rgba(0,0,0,0.2);
+  transition: transform 0.3s ease;
+}
+
+.player-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.player-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.player-meta {
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.player-title {
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.player-status {
+  font-size: 11px;
+  color: #94A3B8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sound-wave {
+  display: inline-flex;
+  gap: 2px;
+  height: 10px;
+  align-items: flex-end;
+}
+
+.sound-wave span {
+  width: 2px;
+  height: 100%;
+  background: #38BDF8;
+  animation: wave 1s infinite ease-in-out alternate;
+}
+
+.sound-wave span:nth-child(2) { animation-delay: 0.2s; }
+.sound-wave span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes wave {
+  0% { height: 2px; }
+  100% { height: 10px; }
+}
+
+.player-btn-play {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: #38BDF8;
+  color: #0F172A;
+  border: none;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   BOTTOM NAVIGATION BAR
+   ========================================================================== */
+
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  max-width: 520px;
+  margin: 0 auto;
+  height: 64px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  z-index: 50;
+}
+
+.nav-tab {
+  flex: 1;
+  height: 100%;
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  transition: color 0.15s ease;
+}
+
+.nav-tab svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+  transition: transform 0.15s ease;
+}
+
+.nav-tab.active {
+  color: var(--color-primary);
+}
+
+.nav-tab.active svg {
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   SKELETON LOADERS
+   ========================================================================== */
+
+.skeleton {
+  background: linear-gradient(90deg, #E2E8F0 25%, #F1F5F9 50%, #E2E8F0 75%);
+  background-size: 200% 100%;
+  animation: loading 1.4s infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes loading {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-text {
+  height: 14px;
+  margin-bottom: 8px;
+}
+
+.skeleton-title {
+  height: 22px;
+  width: 70%;
+  margin-bottom: 12px;
+}
+
+.skeleton-box {
+  height: 100px;
+  width: 100%;
+  border-radius: var(--radius-md);
+  margin-bottom: 12px;
+}

@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InfoJunín - Panel de Administración</title>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-192.svg">
+  <link rel="stylesheet" href="src/styles/admin.css">
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- pdf.js (pdfjs-dist) para leer el PDF del Colegio Farmacéutico en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+  </script>
+</head>
+<body>
+
+  <!-- ================= PANTALLA DE LOGIN ================= -->
+  <div id="login-view" class="login-wrapper">
+    <div class="login-card">
+      <h1>🏔️ InfoJunín Admin</h1>
+      <p>Acceso exclusivo para administradores locales.</p>
+
+      <div id="login-error" class="toast-msg error"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" required placeholder="admin@infojunin.com">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Contraseña</label>
+          <input type="password" id="login-password" required placeholder="••••••••">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; margin-top:8px;">
+          Ingresar al Panel
+        </button>
+      </form>
+
+      <div style="margin-top:16px; text-align:center;">
+        <a href="index.html" style="font-size:13px; color:var(--muted); text-decoration:none;">← Volver a la app pública</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= PANEL PRINCIPAL PROTEGIDO ================= -->
+  <div id="admin-view" style="display:none;">
+    <header class="admin-header">
+      <div>
+        <h1>🏔️ InfoJunín Admin</h1>
+        <span class="sub" id="admin-user-email"></span>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="btn-outline-light">Ver App</a>
+        <button id="btn-logout" class="btn-outline-light">Cerrar sesión</button>
+      </div>
+    </header>
+
+    <main class="admin-container">
+      <div id="global-toast" class="toast-msg"></div>
+
+      <!-- Navegación de Pestañas -->
+      <div class="tabs-bar">
+        <button class="tab-btn active" data-tab="turnos">📅 Turnos Farmacias</button>
+        <button class="tab-btn" data-tab="farmacias">💊 Farmacias</button>
+        <button class="tab-btn" data-tab="radios">📻 Radios</button>
+        <button class="tab-btn" data-tab="telefonos">☎️ Teléfonos</button>
+        <button class="tab-btn" data-tab="avisos">📢 Avisos</button>
+      </div>
+
+      <!-- ================= TAB 1: TURNOS ================= -->
+      <section id="tab-turnos" class="tab-panel active">
+        <!-- 1A. Importador PDF Colegio Farmacéutico -->
+        <div class="panel-card">
+          <h2>📄 Importador Automático de PDF (Colegio Farmacéutico)</h2>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Subí el cronograma oficial de <strong>colfaneuquen.org.ar</strong>. Se asignará automáticamente el horario de <strong>08:30 AM a 08:30 AM</strong> del día siguiente (UTC-3).
+          </p>
+          <div class="form-grid" style="align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="pdf-file-input">Archivo PDF</label>
+              <input type="file" id="pdf-file-input" accept="application/pdf">
+            </div>
+            <button id="btn-parse-pdf" class="btn btn-primary">Procesar PDF</button>
+          </div>
+        </div>
+
+        <!-- 1B. Carga Masiva por Texto -->
+        <div class="panel-card">
+          <h2>📋 Carga Masiva por Texto Rápido</h2>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:10px;">
+            Pegá una lista con formato <code>DD/MM - Nombre Farmacia</code> (una por línea).
+          </p>
+          <div class="form-group">
+            <textarea id="bulk-text-input" rows="4" placeholder="25/11 - Farmacia del Pueblo&#10;26/11 - Farmacia San Martín&#10;27/11 - Farmacia Chimehuín"></textarea>
+          </div>
+          <button id="btn-parse-text" class="btn btn-secondary">Previsualizar Lista</button>
+        </div>
+
+        <!-- Previsualización compartida (PDF o Texto) -->
+        <div id="turnos-preview-card" class="panel-card" style="display:none;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+            <h2 style="margin-bottom:0;">Previsualización de Turnos (<span id="preview-count">0</span>)</h2>
+            <button id="btn-confirm-bulk-turnos" class="btn btn-success">Guardar turnos en Supabase</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Farmacia (PDF / Texto)</th>
+                  <th>Estado en BD</th>
+                  <th>Rango Horario</th>
+                </tr>
+              </thead>
+              <tbody id="turnos-preview-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 1C. Carga Individual -->
+        <div class="panel-card">
+          <h2>➕ Carga Individual de Turno</h2>
+          <form id="form-turno-individual" class="form-grid" style="align-items:end;">
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="turno-farmacia-select">Farmacia</label>
+              <select id="turno-farmacia-select" required></select>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="turno-fecha-input">Fecha de Inicio (08:30 AM)</label>
+              <input type="date" id="turno-fecha-input" required>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="turno-notas-input">Notas (opcional)</label>
+              <input type="text" id="turno-notas-input" placeholder="Ej. Timbre lateral">
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar Turno</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: FARMACIAS ================= -->
+      <section id="tab-farmacias" class="tab-panel">
+        <div class="panel-card">
+          <h2 id="farmacia-form-title">➕ Nueva Farmacia</h2>
+          <form id="form-farmacia">
+            <input type="hidden" id="farmacia-id">
+            <div class="form-grid">
+              <div class="form-group"><label>Nombre *</label><input type="text" id="farmacia-nombre" required></div>
+              <div class="form-group"><label>Dirección *</label><input type="text" id="farmacia-direccion" required></div>
+              <div class="form-group"><label>Teléfono fijo</label><input type="text" id="farmacia-telefono" placeholder="02972-491122"></div>
+              <div class="form-group"><label>WhatsApp (5492972...)</label><input type="text" id="farmacia-whatsapp" placeholder="5492972491122"></div>
+              <div class="form-group"><label>Google Maps URL</label><input type="url" id="farmacia-maps"></div>
+              <div class="form-group">
+                <label>Estado</label>
+                <select id="farmacia-activa">
+                  <option value="true">Activa</option>
+                  <option value="false">Inactiva</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn btn-primary">Guardar Farmacia</button>
+              <button type="button" id="btn-cancel-farmacia" class="btn btn-secondary" style="display:none;">Cancelar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h2>Listado de Farmacias</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nombre</th><th>Dirección</th><th>Teléfono</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="tbody-farmacias"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: RADIOS ================= -->
+      <section id="tab-radios" class="tab-panel">
+        <div class="panel-card">
+          <h2 id="radio-form-title">➕ Nueva Radio</h2>
+          <form id="form-radio">
+            <input type="hidden" id="radio-id">
+            <div class="form-grid">
+              <div class="form-group"><label>Nombre *</label><input type="text" id="radio-nombre" required></div>
+              <div class="form-group"><label>Frecuencia *</label><input type="text" id="radio-frecuencia" required placeholder="FM 104.5"></div>
+              <div class="form-group"><label>Stream URL *</label><input type="url" id="radio-stream" required placeholder="http://..."></div>
+              <div class="form-group"><label>Orden</label><input type="number" id="radio-orden" value="1"></div>
+              <div class="form-group">
+                <label>Estado</label>
+                <select id="radio-activa"><option value="true">Activa</option><option value="false">Inactiva</option></select>
+              </div>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn btn-primary">Guardar Radio</button>
+              <button type="button" id="btn-cancel-radio" class="btn btn-secondary" style="display:none;">Cancelar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h2>Radios Configuradas</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Orden</th><th>Nombre</th><th>Frecuencia</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="tbody-radios"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: TELÉFONOS ================= -->
+      <section id="tab-telefonos" class="tab-panel">
+        <div class="panel-card">
+          <h2 id="telefono-form-title">➕ Nuevo Teléfono Útil</h2>
+          <form id="form-telefono">
+            <input type="hidden" id="telefono-id">
+            <div class="form-grid">
+              <div class="form-group">
+                <label>Categoría *</label>
+                <select id="telefono-categoria" required>
+                  <option value="Emergencias">Emergencias</option>
+                  <option value="Salud">Salud</option>
+                  <option value="Servicios Públicos">Servicios Públicos</option>
+                  <option value="Municipales">Municipales</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Nombre *</label><input type="text" id="telefono-nombre" required></div>
+              <div class="form-group"><label>Tel. Corto (ej. 100)</label><input type="text" id="telefono-corto"></div>
+              <div class="form-group"><label>Tel. Largo</label><input type="text" id="telefono-largo" placeholder="(02972) 491-..."></div>
+              <div class="form-group"><label>Descripción</label><input type="text" id="telefono-desc"></div>
+              <div class="form-group"><label>Orden</label><input type="number" id="telefono-orden" value="1"></div>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn btn-primary">Guardar Teléfono</button>
+              <button type="button" id="btn-cancel-telefono" class="btn btn-secondary" style="display:none;">Cancelar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h2>Directorio de Teléfonos</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Categoría</th><th>Nombre</th><th>Número</th><th>Acciones</th></tr></thead>
+              <tbody id="tbody-telefonos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 5: AVISOS ================= -->
+      <section id="tab-avisos" class="tab-panel">
+        <div class="panel-card">
+          <h2 id="aviso-form-title">➕ Nuevo Aviso Local</h2>
+          <form id="form-aviso">
+            <input type="hidden" id="aviso-id">
+            <div class="form-grid">
+              <div class="form-group"><label>Título *</label><input type="text" id="aviso-titulo" required></div>
+              <div class="form-group">
+                <label>Tipo *</label>
+                <select id="aviso-tipo" required>
+                  <option value="Alerta">Alerta</option>
+                  <option value="Corte de calle">Corte de calle</option>
+                  <option value="Trámite">Trámite</option>
+                  <option value="Evento">Evento</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Fecha Expiración</label><input type="date" id="aviso-expiracion"></div>
+              <div class="form-group">
+                <label>Estado</label>
+                <select id="aviso-activo"><option value="true">Activo</option><option value="false">Inactivo</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label>Contenido *</label><textarea id="aviso-contenido" rows="3" required></textarea></div>
+            <div style="display:flex; gap:10px;">
+              <button type="submit" class="btn btn-primary">Guardar Aviso</button>
+              <button type="button" id="btn-cancel-aviso" class="btn btn-secondary" style="display:none;">Cancelar</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <h2>Avisos Publicados</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tipo</th><th>Título</th><th>Estado</th><th>Acciones</th></tr></thead>
+              <tbody id="tbody-avisos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script type="module" src="src/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,442 @@
+import { radiosService } from './services/radiosService.js';
+import { farmaciasService } from './services/farmaciasService.js';
+import { telefonosService } from './services/telefonosService.js';
+import { avisosService } from './services/avisosService.js';
+import { comerciosService } from './services/comerciosService.js';
+import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
+
+// --- Estado global reactivo en memoria ---
+let currentTab = 'inicio';
+let allRadios = [];
+let allFarmacias = [];
+let allTelefonos = [];
+let allComercios = [];
+let selectedRubro = 'Todos';
+
+// --- Inicialización de la Aplicación ---
+document.addEventListener('DOMContentLoaded', () => {
+  initDateAndNetwork();
+  initNavigation();
+  initAudioPlayerSubscriber();
+  loadAllData();
+  registerPWA();
+});
+
+// 1. Fecha en Header y Estado de Conexión
+function initDateAndNetwork() {
+  const dateEl = document.getElementById('current-date');
+  if (dateEl) {
+    const options = { weekday: 'long', day: 'numeric', month: 'short' };
+    const hoy = new Date().toLocaleDateString('es-AR', options);
+    dateEl.textContent = hoy.charAt(0).toUpperCase() + hoy.slice(1);
+  }
+
+  const networkBadge = document.getElementById('network-badge');
+  const updateNetworkStatus = () => {
+    if (!networkBadge) return;
+    if (navigator.onLine) {
+      networkBadge.className = 'network-badge';
+      networkBadge.innerHTML = '<span class="status-dot"></span> Online';
+    } else {
+      networkBadge.className = 'network-badge offline';
+      networkBadge.innerHTML = '<span class="status-dot"></span> Modo Offline';
+    }
+  };
+
+  window.addEventListener('online', updateNetworkStatus);
+  window.addEventListener('offline', updateNetworkStatus);
+  updateNetworkStatus();
+}
+
+// 2. Navegación por pestañas
+function initNavigation() {
+  const tabs = document.querySelectorAll('.nav-tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.target;
+      switchTab(target);
+    });
+  });
+}
+
+function switchTab(tabId) {
+  currentTab = tabId;
+
+  // Actualizar botones inferiores
+  document.querySelectorAll('.nav-tab').forEach(t => {
+    t.classList.toggle('active', t.dataset.target === tabId);
+  });
+
+  // Mostrar sección activa
+  document.querySelectorAll('.view-section').forEach(sec => {
+    sec.classList.toggle('active', sec.id === `view-${tabId}`);
+  });
+
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 3. Suscriptor del Mini-Reproductor Fijo
+function initAudioPlayerSubscriber() {
+  const playerBar = document.getElementById('sticky-player');
+  const radioTitle = document.getElementById('player-radio-name');
+  const radioFreq = document.getElementById('player-radio-freq');
+  const btnPlay = document.getElementById('player-btn-toggle');
+  const soundWave = document.getElementById('player-wave');
+  const statusText = document.getElementById('player-status-text');
+
+  btnPlay.addEventListener('click', () => {
+    audioPlayerService.togglePlay();
+  });
+
+  audioPlayerService.subscribe(({ state, currentRadio, isPlaying, isLoading }) => {
+    if (!currentRadio) {
+      playerBar.style.display = 'none';
+      return;
+    }
+
+    playerBar.style.display = 'flex';
+    radioTitle.textContent = currentRadio.nombre;
+    radioFreq.textContent = currentRadio.frecuencia || 'En vivo';
+
+    if (isLoading) {
+      btnPlay.innerHTML = '⏳';
+      statusText.textContent = 'Conectando señal...';
+      soundWave.style.display = 'none';
+    } else if (isPlaying) {
+      btnPlay.innerHTML = '⏸';
+      statusText.textContent = 'En vivo';
+      soundWave.style.display = 'inline-flex';
+    } else if (state === PlayerState.ERROR) {
+      btnPlay.innerHTML = '⚠️';
+      statusText.textContent = 'Sin señal de transmisión';
+      soundWave.style.display = 'none';
+    } else {
+      btnPlay.innerHTML = '▶';
+      statusText.textContent = 'Pausado';
+      soundWave.style.display = 'none';
+    }
+
+    // Actualizar estados visuales en la lista de radios
+    renderRadiosView();
+    renderInicioFavorites();
+  });
+}
+
+// 4. Carga de datos mediante servicios
+async function loadAllData() {
+  await Promise.all([
+    renderFarmaciaTurno(),
+    loadRadios(),
+    renderAvisos(),
+    loadTelefonos(),
+    loadComercios()
+  ]);
+}
+
+// --- RENDERIZADO: Farmacia de Turno ---
+async function renderFarmaciaTurno() {
+  const containerInicio = document.getElementById('hero-turno-inicio');
+  const containerFarmacias = document.getElementById('hero-turno-farmacias');
+
+  const { data: turno, fromCache } = await farmaciasService.getTurnoActual();
+
+  const template = (t) => {
+    if (!t) {
+      return `
+        <div class="card card-turno-hero">
+          <span class="badge-turno">Sin información de turno</span>
+          <p class="view-desc">Verifica el cronograma general debajo o consulta telefónicamente.</p>
+        </div>
+      `;
+    }
+
+    const cacheNotice = fromCache ? `<p style="font-size:11px;color:#D97706;margin-top:6px;">⚠️ Datos de última sincronización (offline)</p>` : '';
+
+    return `
+      <div class="card card-turno-hero">
+        <span class="badge-turno">🟢 Farmacia de Turno Hoy</span>
+        <h3 class="turno-farmacia-nombre">${t.nombre}</h3>
+        <p class="turno-direccion">📍 ${t.direccion || 'Junín de los Andes'}</p>
+        <span class="turno-horario">⏰ Turno: 08:00 AM a 08:00 AM</span>
+        ${t.notas ? `<p style="font-size:12px;color:#475569;margin-top:4px;">ℹ️ ${t.notas}</p>` : ''}
+        ${cacheNotice}
+
+        <div class="action-grid">
+          ${t.google_maps_url ? `<a href="${t.google_maps_url}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🗺️ Cómo llegar</a>` : ''}
+          ${t.telefono ? `<a href="tel:${t.telefono}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
+          ${t.whatsapp ? `<a href="https://wa.me/${t.whatsapp}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
+        </div>
+      </div>
+    `;
+  };
+
+  const html = template(turno);
+  if (containerInicio) containerInicio.innerHTML = html;
+  if (containerFarmacias) containerFarmacias.innerHTML = html;
+
+  // Cargar lista completa de farmacias en la pestaña Farmacias
+  const listContainer = document.getElementById('todas-farmacias-list');
+  if (listContainer) {
+    const { data: farmacias } = await farmaciasService.getTodasLasFarmacias();
+    allFarmacias = farmacias || [];
+    listContainer.innerHTML = allFarmacias.map(f => `
+      <div class="card" style="padding:12px;">
+        <h4 style="font-size:15px;font-weight:700;">${f.nombre}</h4>
+        <p style="font-size:13px;color:var(--color-text-muted);">📍 ${f.direccion}</p>
+        <div style="display:flex;gap:12px;margin-top:8px;">
+          ${f.telefono ? `<a href="tel:${f.telefono}" style="font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">📞 ${f.telefono}</a>` : ''}
+          ${f.google_maps_url ? `<a href="${f.google_maps_url}" target="_blank" rel="noopener" style="font-size:12px;font-weight:700;color:var(--color-primary);text-decoration:none;">🗺️ Mapa</a>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+// --- RENDERIZADO: Radios ---
+async function loadRadios() {
+  allRadios = await radiosService.getRadios();
+  renderRadiosView();
+  renderInicioFavorites();
+
+  // Escuchar buscador
+  const searchInput = document.getElementById('search-radios');
+  if (searchInput) {
+    searchInput.addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      renderRadiosView(q);
+    });
+  }
+}
+
+function renderRadiosView(filter = '') {
+  const container = document.getElementById('radios-list');
+  if (!container) return;
+
+  const filtered = allRadios.filter(r => 
+    r.nombre.toLowerCase().includes(filter) || 
+    (r.frecuencia && r.frecuencia.toLowerCase().includes(filter))
+  );
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<p style="text-align:center;color:var(--color-text-muted);padding:20px;">No se encontraron radios.</p>`;
+    return;
+  }
+
+  const { currentRadio, state } = audioPlayerService.getStatus();
+
+  container.innerHTML = filtered.map(radio => {
+    const isPlayingThis = currentRadio?.id === radio.id && state === PlayerState.PLAYING;
+    const isLoadingThis = currentRadio?.id === radio.id && state === PlayerState.LOADING;
+
+    return `
+      <div class="radio-item ${isPlayingThis ? 'is-playing' : ''}">
+        <div class="radio-info" onclick="window.playRadio('${radio.id}')" style="cursor:pointer;">
+          <img src="${radio.logo_url || 'icons/icon-192.svg'}" alt="${radio.nombre}" class="radio-logo" onerror="this.src='icons/icon-192.svg'"/>
+          <div class="radio-meta">
+            <h4>${radio.nombre}</h4>
+            <p>${radio.frecuencia || 'FM Junín'}</p>
+          </div>
+        </div>
+        <div class="radio-actions">
+          <button class="btn-fav ${radio.isFavorite ? 'active' : ''}" onclick="window.toggleFav('${radio.id}')" title="Marcar como favorita">
+            ★
+          </button>
+          <button class="btn-play-sm" onclick="window.playRadio('${radio.id}')">
+            ${isLoadingThis ? '⏳' : (isPlayingThis ? '⏸' : '▶')}
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderInicioFavorites() {
+  const container = document.getElementById('inicio-fav-radios');
+  if (!container) return;
+
+  const favs = allRadios.filter(r => r.isFavorite);
+  if (favs.length === 0) {
+    container.innerHTML = `
+      <div class="card" style="text-align:center;padding:16px;">
+        <p style="font-size:13px;color:var(--color-text-muted);">No tienes radios favoritas guardadas.</p>
+        <button onclick="document.querySelector('[data-target=radios]').click()" style="margin-top:8px;background:none;border:none;color:var(--color-primary);font-weight:700;cursor:pointer;">Explorar emisoras</button>
+      </div>
+    `;
+    return;
+  }
+
+  const { currentRadio, state } = audioPlayerService.getStatus();
+
+  container.innerHTML = favs.map(radio => {
+    const isPlayingThis = currentRadio?.id === radio.id && state === PlayerState.PLAYING;
+    return `
+      <div class="radio-item ${isPlayingThis ? 'is-playing' : ''}" style="margin-bottom:8px;">
+        <div class="radio-info" onclick="window.playRadio('${radio.id}')" style="cursor:pointer;">
+          <div class="radio-meta">
+            <h4>${radio.nombre}</h4>
+            <p>${radio.frecuencia}</p>
+          </div>
+        </div>
+        <button class="btn-play-sm" onclick="window.playRadio('${radio.id}')">
+          ${isPlayingThis ? '⏸' : '▶'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+// --- RENDERIZADO: Avisos Locales ---
+async function renderAvisos() {
+  const container = document.getElementById('inicio-avisos-list');
+  if (!container) return;
+
+  const { data: avisos } = await avisosService.getAvisos();
+  if (!avisos || avisos.length === 0) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);">No hay alertas vigentes hoy en Junín.</p>`;
+    return;
+  }
+
+  container.innerHTML = avisos.map(aviso => {
+    const tipoClass = (aviso.tipo || 'Evento').replace(/\s+/g, '-');
+    return `
+      <div class="card aviso-card ${tipoClass}">
+        <span class="aviso-tag ${tipoClass}">${aviso.tipo}</span>
+        <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${aviso.titulo}</h4>
+        <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;">${aviso.contenido}</p>
+      </div>
+    `;
+  }).join('');
+}
+
+// --- RENDERIZADO: Teléfonos de Emergencia y Guía ---
+async function loadTelefonos() {
+  const emergencyContainer = document.getElementById('emergency-shortcuts');
+  const directoryContainer = document.getElementById('directory-list');
+
+  const { data: telefonos } = await telefonosService.getTelefonos();
+  allTelefonos = telefonos || [];
+
+  // 1. Accesos directos de emergencia
+  const emergencias = allTelefonos.filter(t => t.categoria === 'Emergencias' || t.telefono_corto);
+  if (emergencyContainer) {
+    emergencyContainer.innerHTML = emergencias.map(e => `
+      <a href="tel:${e.telefono_corto || e.telefono_largo}" class="emergency-btn">
+        <span class="emergency-num">${e.telefono_corto || '📞'}</span>
+        <span class="emergency-label">${e.nombre}</span>
+      </a>
+    `).join('');
+  }
+
+  // 2. Directorio completo ordenado
+  if (directoryContainer) {
+    directoryContainer.innerHTML = allTelefonos.map(t => `
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px;">
+        <div>
+          <span style="font-size:11px;font-weight:700;color:var(--color-primary);text-transform:uppercase;">${t.categoria}</span>
+          <h4 style="font-size:15px;font-weight:700;">${t.nombre}</h4>
+          ${t.descripcion ? `<p style="font-size:12px;color:var(--color-text-muted);">${t.descripcion}</p>` : ''}
+        </div>
+        <a href="tel:${t.telefono_largo || t.telefono_corto}" class="btn-action btn-action-call" style="min-width:80px;">
+          ${t.telefono_corto || 'Llamar'}
+        </a>
+      </div>
+    `).join('');
+  }
+}
+
+// --- RENDERIZADO: Guía Comercial con Filtro por Rubro ---
+async function loadComercios() {
+  const container = document.getElementById('comercios-list');
+  const rubrosFilterContainer = document.getElementById('comercios-rubros');
+
+  const { data: comercios } = await comerciosService.getComercios();
+  allComercios = comercios || [];
+
+  if (rubrosFilterContainer) {
+    const rubros = ['Todos', ...new Set(allComercios.map(c => c.rubro).filter(Boolean))];
+    rubrosFilterContainer.innerHTML = rubros.map(r => `
+      <button class="rubro-chip ${r === selectedRubro ? 'active' : ''}" onclick="window.filterRubro('${r}')" style="
+        border:1px solid var(--color-border);
+        background:${r === selectedRubro ? 'var(--color-primary)' : 'var(--color-surface)'};
+        color:${r === selectedRubro ? '#fff' : 'var(--color-text-main)'};
+        border-radius:var(--radius-full);
+        padding:6px 14px;
+        font-size:12px;
+        font-weight:700;
+        cursor:pointer;
+        white-space:nowrap;
+      ">${r}</button>
+    `).join('');
+  }
+
+  renderComerciosList();
+}
+
+function renderComerciosList() {
+  const container = document.getElementById('comercios-list');
+  if (!container) return;
+
+  const filtrados = selectedRubro === 'Todos' 
+    ? allComercios 
+    : allComercios.filter(c => c.rubro === selectedRubro);
+
+  if (filtrados.length === 0) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No hay comercios en este rubro.</p>`;
+    return;
+  }
+
+  container.innerHTML = filtrados.map(c => `
+    <div class="card ${c.destacado ? 'card-destacado' : ''}" style="${c.destacado ? 'border: 1.5px solid #F59E0B;' : ''}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <span style="font-size:11px;font-weight:700;color:var(--color-text-muted);text-transform:uppercase;">${c.rubro}</span>
+          <h4 style="font-size:16px;font-weight:800;color:var(--color-text-main);">${c.nombre}</h4>
+        </div>
+        ${c.destacado ? `<span style="background:#FEF3C7;color:#D97706;font-size:10px;font-weight:800;padding:2px 8px;border-radius:var(--radius-full);">DESTACADO</span>` : ''}
+      </div>
+      ${c.descripcion ? `<p style="font-size:13px;color:#475569;margin-top:6px;">${c.descripcion}</p>` : ''}
+      ${c.direccion ? `<p style="font-size:12px;color:var(--color-text-muted);margin-top:4px;">📍 ${c.direccion}</p>` : ''}
+      
+      <div class="action-grid" style="margin-top:10px;">
+        ${c.telefono ? `<a href="tel:${c.telefono}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
+        ${c.whatsapp ? `<a href="https://wa.me/${c.whatsapp}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
+        ${c.instagram ? `<a href="https://instagram.com/${c.instagram.replace('@', '')}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📸 Instagram</a>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// --- Métodos accesibles desde onclick del HTML ---
+window.playRadio = (radioId) => {
+  const radio = allRadios.find(r => r.id === radioId);
+  if (radio) {
+    audioPlayerService.togglePlay(radio);
+  }
+};
+
+window.toggleFav = (radioId) => {
+  radiosService.toggleFavorite(radioId);
+  // Actualizar estado local
+  const favs = new Set(JSON.parse(localStorage.getItem('infojunin_fav_radios') || '[]'));
+  allRadios = allRadios.map(r => ({ ...r, isFavorite: favs.has(r.id) }));
+  renderRadiosView();
+  renderInicioFavorites();
+};
+
+window.filterRubro = (rubro) => {
+  selectedRubro = rubro;
+  loadComercios();
+};
+
+// 5. Registro de Service Worker para PWA
+function registerPWA() {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        console.log('[InfoJunín] Service Worker registrado:', reg.scope);
+      }).catch((err) => {
+        console.warn('[InfoJunín] Error registrando Service Worker:', err);
+      });
+    });
+  }
+}
