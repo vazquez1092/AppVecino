@@ -228,10 +228,40 @@ function extractLodgingFromPost(post, catMap) {
     }
   }
 
+function sanitizeAddressDisplay(raw = '') {
+  const cleaned = String(raw || '')
+    .replace(/,\s*Q?8371.*$/i, '')
+    .replace(/,\s*Jun[ií]n de los Andes.*$/i, '')
+    .replace(/,\s*Neuqu[eé]n.*$/i, '')
+    .trim();
+
+  if (!cleaned) return 'Junín de los Andes';
+
+  // Coordenadas decimales (ej. -39.7943031,-71.202826)
+  if (/^-?\d{1,3}\.\d+\s*[,;\s]\s*-?\d{1,3}\.\d+/.test(cleaned)) {
+    return 'Junín de los Andes';
+  }
+  // Coordenadas DMS (ej. 39°57'12"S 71°04'10"W)
+  if (/\d{1,3}°\s*\d{1,2}['′]/.test(cleaned)) {
+    return 'Junín de los Andes';
+  }
+  // Google Maps Plus Codes (ej. 6Q4R+XX, 2WXM+43G Junín de los Andes)
+  if (/\b[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}\b/i.test(cleaned)) {
+    return 'Junín de los Andes';
+  }
+  // Solo código postal o nombre de la ciudad/provincia
+  if (/^(?:Q?8371\s*)?(?:Jun[ií]n\s+de\s+los\s+Andes)?(?:\s*,?\s*Neuqu[eé]n)?(?:\s*,?\s*Argentina)?$/i.test(cleaned)) {
+    return 'Junín de los Andes';
+  }
+
+  return cleaned;
+}
+
   if (!googleMapsUrl && direccion) {
     googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${direccion}, Junín de los Andes, Neuquén, Argentina`)}`;
   }
 
+  const direccionVisible = sanitizeAddressDisplay(direccion);
   const servicios = extractServices(html);
 
   return {
@@ -239,7 +269,7 @@ function extractLodgingFromPost(post, catMap) {
     nombre,
     rubros,
     rubroPrincipal: rubros[0],
-    direccion: direccion || 'Junín de los Andes',
+    direccion: direccionVisible,
     telefono,
     email,
     whatsappUrl,

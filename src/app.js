@@ -680,6 +680,23 @@ function renderDondeComerRubros() {
   });
 }
 
+function sanitizeDisplayAddress(raw = '') {
+  const cleaned = String(raw || '')
+    .replace(/,\s*Q?8371.*$/i, '')
+    .replace(/,\s*Jun[ií]n de los Andes.*$/i, '')
+    .replace(/,\s*Neuqu[eé]n.*$/i, '')
+    .trim();
+
+  if (!cleaned) return 'Junín de los Andes';
+  if (/^-?\d{1,3}\.\d+\s*[,;\s]\s*-?\d{1,3}\.\d+/.test(cleaned)) return 'Junín de los Andes';
+  if (/\d{1,3}°\s*\d{1,2}['′]/.test(cleaned)) return 'Junín de los Andes';
+  if (/\b[A-Z0-9]{4,8}\+[A-Z0-9]{2,4}\b/i.test(cleaned)) return 'Junín de los Andes';
+  if (/^(?:Q?8371\s*)?(?:Jun[ií]n\s+de\s+los\s+Andes)?(?:\s*,?\s*Neuqu[eé]n)?(?:\s*,?\s*Argentina)?$/i.test(cleaned)) {
+    return 'Junín de los Andes';
+  }
+  return cleaned;
+}
+
 function renderDondeComerList() {
   const container = document.getElementById('comercios-list');
   if (!container) return;
@@ -689,7 +706,8 @@ function renderDondeComerList() {
     const matchRubro = selectedRubro === 'Todos' || (Array.isArray(local.rubros) && local.rubros.includes(selectedRubro));
     if (!matchRubro) return false;
     if (!q) return true;
-    const haystack = `${local.nombre} ${local.direccion || ''} ${(local.rubros || []).join(' ')}`.toLowerCase();
+    const dirLimpia = sanitizeDisplayAddress(local.direccion);
+    const haystack = `${local.nombre} ${dirLimpia} ${(local.rubros || []).join(' ')}`.toLowerCase();
     return haystack.includes(q);
   });
 
@@ -700,6 +718,7 @@ function renderDondeComerList() {
 
   container.innerHTML = filtrados.map(local => {
     const rubrosLabel = (local.rubros || ['Gastronomía']).join(' · ');
+    const direccionTexto = sanitizeDisplayAddress(local.direccion);
     const socialBtn = local.instagramUrl
       ? `<a href="${escapeHtml(local.instagramUrl)}" target="_blank" rel="noopener" class="btn-action btn-action-maps">📸 Instagram</a>`
       : (local.facebookUrl
@@ -716,7 +735,7 @@ function renderDondeComerList() {
             </div>
             ${local.reservaPrevia ? `<span class="gastro-reserva-badge">RESERVA PREVIA</span>` : ''}
           </div>
-          ${local.direccion ? `<p class="gastro-addr">📍 ${escapeHtml(local.direccion)}</p>` : ''}
+          <p class="gastro-addr">📍 ${escapeHtml(direccionTexto)}</p>
         </div>
 
         <div class="gastro-actions">
@@ -794,8 +813,9 @@ function renderEstadiaList() {
     const matchRubro = selectedEstadiaRubro === 'Todos' || (Array.isArray(item.rubros) && item.rubros.includes(selectedEstadiaRubro));
     if (!matchRubro) return false;
     if (!q) return true;
+    const dirLimpia = sanitizeDisplayAddress(item.direccion);
     const serviciosTxt = (item.servicios || []).map(s => s.label).join(' ');
-    const haystack = `${item.nombre} ${item.direccion || ''} ${(item.rubros || []).join(' ')} ${serviciosTxt}`.toLowerCase();
+    const haystack = `${item.nombre} ${dirLimpia} ${(item.rubros || []).join(' ')} ${serviciosTxt}`.toLowerCase();
     return haystack.includes(q);
   });
 
@@ -806,6 +826,7 @@ function renderEstadiaList() {
 
   container.innerHTML = filtrados.map(item => {
     const rubrosLabel = (item.rubros || ['Alojamiento']).join(' · ');
+    const direccionTexto = sanitizeDisplayAddress(item.direccion);
     const serviciosHtml = Array.isArray(item.servicios) && item.servicios.length > 0
       ? `
         <div class="estadia-servicios">
@@ -832,7 +853,7 @@ function renderEstadiaList() {
             </div>
             ${item.notaEstado ? `<span class="estadia-cerrado-badge">${escapeHtml(item.notaEstado)}</span>` : ''}
           </div>
-          ${item.direccion ? `<p class="gastro-addr">📍 ${escapeHtml(item.direccion)}</p>` : ''}
+          <p class="gastro-addr">📍 ${escapeHtml(direccionTexto)}</p>
           ${serviciosHtml}
         </div>
 
