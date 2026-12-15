@@ -172,13 +172,21 @@
               <span class="transporte-kicker">Tiempo real · Hora local</span>
               <h3 class="transporte-hero-title">¿Cuándo pasa el próximo?</h3>
             </div>
-            <button type="button" id="btn-parada-cercana" class="btn-gps-parada">
-              📍 Mi parada más cercana
-            </button>
+            <div class="transporte-hero-actions">
+              <button type="button" id="btn-quick-bus-mode" class="btn-quick-mode" title="Abrir vista tipo widget en pantalla completa">
+                ⚡ Pantalla rápida
+              </button>
+              <button type="button" id="btn-parada-cercana" class="btn-gps-parada">
+                📍 Mi parada más cercana
+              </button>
+            </div>
           </div>
 
           <!-- Resultado de parada más cercana por GPS -->
           <div id="transporte-nearest-result" style="display:none;"></div>
+
+          <!-- Barra de notificaciones y recordatorios activos -->
+          <div id="transporte-alarms-bar" class="transporte-alarms-bar"></div>
 
           <!-- Selector simple de cabecera -->
           <div class="transporte-origin-label">¿Desde dónde salís?</div>
@@ -390,6 +398,58 @@
     </nav>
 
   </div>
+
+  <!-- Modo Pantalla Rápida (estilo Widget a 1 toque) -->
+  <div id="quick-bus-overlay" class="quick-bus-overlay" role="dialog" aria-modal="true" aria-label="Modo pantalla rápida de colectivos" style="display:none;">
+    <div class="quick-bus-shell">
+      <div class="quick-bus-header">
+        <div class="quick-bus-brand">
+          <span class="quick-bus-badge">⚡ PANTALLA RÁPIDA</span>
+          <span id="quick-bus-clock" class="quick-bus-clock">--:-- hs</span>
+        </div>
+        <div class="quick-bus-header-actions">
+          <button type="button" id="btn-quick-wakelock" class="quick-icon-btn" title="Mantener pantalla encendida" style="display:none;">
+            ☀️ Pantalla fija
+          </button>
+          <button type="button" id="btn-quick-close" class="quick-close-btn" aria-label="Cerrar pantalla rápida">✕ Cerrar</button>
+        </div>
+      </div>
+
+      <!-- Desvío activo si corresponde -->
+      <div id="quick-bus-detour"></div>
+
+      <!-- Grandes contadores en vivo: Ida y Vuelta -->
+      <div id="quick-bus-live-grid" class="quick-bus-live-grid"></div>
+
+      <!-- Próxima salida desde cabecera elegida + Botón Avisarme -->
+      <div class="quick-bus-next-box">
+        <div class="quick-bus-next-head">
+          <span class="quick-bus-section-label">Próxima salida desde cabecera</span>
+          <button type="button" id="btn-quick-gps" class="quick-mini-btn">📍 Parada cercana</button>
+        </div>
+        <div id="quick-bus-origins" class="quick-origins-row">
+          <button type="button" class="quick-origin-chip active" data-quick-origin="terminal">Terminal</button>
+          <button type="button" class="quick-origin-chip" data-quick-origin="nehuen-che">Nehuén Che</button>
+          <button type="button" class="quick-origin-chip" data-quick-origin="barrio-militar">B° Militar</button>
+          <button type="button" class="quick-origin-chip" data-quick-origin="san-cabao">San Cabao</button>
+        </div>
+        <div id="quick-bus-nearest-box" style="display:none;"></div>
+        <div id="quick-bus-departure-card"></div>
+      </div>
+
+      <!-- Recordatorios activos + acceso a vista completa -->
+      <div id="quick-bus-alarms"></div>
+
+      <div class="quick-bus-footer">
+        <button type="button" id="btn-quick-full-view" class="quick-footer-btn">
+          🗺️ Ver horarios completos y mapa →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificaciones flotantes in-app -->
+  <div id="bus-toast-container" class="bus-toast-container" aria-live="assertive"></div>
 
   <!-- Script Principal de la Aplicación -->
   <script type="module" src="src/app.js"></script>

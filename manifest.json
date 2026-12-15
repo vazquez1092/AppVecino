@@ -1,7 +1,7 @@
 {
   "name": "InfoJunín - Servicios y Radios Locales",
   "short_name": "InfoJunín",
-  "description": "Acceso rápido a farmacias de turno, radios en vivo, teléfonos de emergencia y guía local de Junín de los Andes.",
+  "description": "Acceso rápido a colectivo urbano, farmacias de turno, radios en vivo, teléfonos de emergencia y guía local de Junín de los Andes.",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#F8FAFC",
@@ -17,6 +17,36 @@
       "src": "icons/icon-512.svg",
       "sizes": "512x512",
       "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Pantalla rápida de Colectivos",
+      "short_name": "Pantalla rápida",
+      "description": "Ver contadores en vivo ida y vuelta a 1 toque",
+      "url": "./index.html?modo=rapido",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Colectivo Urbano",
+      "short_name": "Colectivo",
+      "description": "Próximas salidas, horarios y mapa de paradas",
+      "url": "./index.html?tab=transporte",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Farmacia de Turno",
+      "short_name": "Farmacias",
+      "description": "Ver la farmacia de turno y todas las farmacias",
+      "url": "./index.html?tab=farmacias",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Teléfonos de Emergencia",
+      "short_name": "Emergencias",
+      "description": "Policía 101, Bomberos 100 y Hospital 107",
+      "url": "./index.html?tab=telefonos",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
     }
   ]
 }

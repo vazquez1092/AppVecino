@@ -18,6 +18,7 @@ import {
   formatCocheLabel,
   getLiveBusTickerData
 } from './services/transporteService.js';
+import { busNotificationService } from './services/busNotificationService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -52,14 +53,52 @@ let transporteUserLayer = null;
 let leafletLoadPromise = null;
 let transporteTickerStarted = false;
 
+// Estado de Modo Pantalla Rápida y Notificaciones
+let isQuickBusModeOpen = false;
+let quickBusOrigin = 'terminal';
+let openAlarmPickerId = null;
+let wakeLockSentinel = null;
+let pendingQuickModeFromUrl = false;
+let latestNextDeparturesMap = new Map();
+
 // --- Inicialización de la Aplicación ---
 document.addEventListener('DOMContentLoaded', () => {
   initDateAndNetwork();
   initNavigation();
+  initUrlIntent();
   initAudioPlayerSubscriber();
   loadAllData();
   registerPWA();
 });
+
+function initUrlIntent() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  const modo = params.get('modo');
+
+  if (tab && document.getElementById(`view-${tab}`)) {
+    switchTab(tab);
+  }
+  if (modo === 'rapido') {
+    pendingQuickModeFromUrl = true;
+    openQuickBusMode();
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'OPEN_TAB' && event.data.tab) {
+        closeQuickBusMode();
+        switchTab(event.data.tab);
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && isQuickBusModeOpen) {
+      closeQuickBusMode();
+    }
+  });
+}
 
 // 1. Fecha en Header y Estado de Conexión
 function initDateAndNetwork() {
@@ -972,25 +1011,47 @@ function initTransporte(data, fromCache = false) {
   renderHeaderBusTicker();
   renderInicioColectivoShortcut();
   renderTransporteEstado(fromCache);
+  renderTransporteAlarmsBar();
   renderTransporteNext();
   renderTransporteHorarios();
   renderTransporteParadas();
   renderTransporteBoleto();
 
+  if (isQuickBusModeOpen || pendingQuickModeFromUrl) {
+    pendingQuickModeFromUrl = false;
+    renderQuickBusOverlay();
+  }
+
+  // Si el usuario ya otorgó permisos de notificación y hay un desvío nuevo, avisar una vez
+  busNotificationService.notifyDetourIfNew(data.estado);
+
   if (!transporteTickerStarted) {
     transporteTickerStarted = true;
-    // Contador en vivo cada segundo en el encabezado superior (ida y vuelta)
+    // Contador en vivo cada segundo: encabezado + Modo Pantalla Rápida + verificación de alarmas
     setInterval(() => {
       if (!transporteData) return;
       renderHeaderBusTicker();
+      if (isQuickBusModeOpen) {
+        renderQuickBusLiveGrid();
+      }
+      busNotificationService.checkDueAlarms(({ title, body }) => {
+        showBusToast(title, body, 'alert');
+        renderTransporteAlarmsBar();
+        renderTransporteNext();
+        if (isQuickBusModeOpen) renderQuickBusOverlay();
+      });
     }, 1000);
 
-    // Actualización cada minuto de tarjetas completas y acceso rápido
+    // Actualización cada minuto de tarjetas completas, alarmas y acceso rápido
     setInterval(() => {
       if (!transporteData) return;
       renderInicioColectivoShortcut();
+      renderTransporteAlarmsBar();
       if (currentTab === 'transporte' && !transporteCustomTime && transporteDayMode === 'auto') {
         renderTransporteNext();
+      }
+      if (isQuickBusModeOpen) {
+        renderQuickBusOverlay();
       }
     }, 60 * 1000);
   }
@@ -1013,10 +1074,10 @@ function renderHeaderBusTicker() {
     const subLabel = isLive
       ? `Próx: ${item.stopName}`
       : `Sale: ${item.stopName}`;
-    const titleAttr = `${dirLabel} · ${subLabel} (${item.countdown})${item.cocheLabel ? ` · ${item.cocheLabel}` : ''}`;
+    const titleAttr = `${dirLabel} · ${subLabel} (${item.countdown})${item.cocheLabel ? ` · ${item.cocheLabel}` : ''} · Tocá para Pantalla Rápida`;
 
     return `
-      <button type="button" class="header-bus-pill ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}" onclick="window.goToTab('transporte')" title="${escapeHtml(titleAttr)}">
+      <button type="button" class="header-bus-pill ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}" onclick="window.openQuickBusMode()" title="${escapeHtml(titleAttr)}">
         <div class="header-bus-pill-top">
           <span class="header-bus-dir">
             ${isLive ? '<span class="header-bus-live-dot" aria-hidden="true"></span>' : '🚌'}
@@ -1040,9 +1101,67 @@ function bindTransporteControls() {
     originTabs.querySelectorAll('.origin-pill').forEach(btn => {
       btn.addEventListener('click', () => {
         transporteOrigin = btn.dataset.origin || 'terminal';
+        openAlarmPickerId = null;
         originTabs.querySelectorAll('.origin-pill').forEach(b => b.classList.toggle('active', b === btn));
         renderTransporteNext();
       });
+    });
+  }
+
+  const btnQuickMode = document.getElementById('btn-quick-bus-mode');
+  if (btnQuickMode && !btnQuickMode.dataset.bound) {
+    btnQuickMode.dataset.bound = 'true';
+    btnQuickMode.addEventListener('click', () => openQuickBusMode());
+  }
+
+  const btnQuickClose = document.getElementById('btn-quick-close');
+  if (btnQuickClose && !btnQuickClose.dataset.bound) {
+    btnQuickClose.dataset.bound = 'true';
+    btnQuickClose.addEventListener('click', () => closeQuickBusMode());
+  }
+
+  const btnQuickFullView = document.getElementById('btn-quick-full-view');
+  if (btnQuickFullView && !btnQuickFullView.dataset.bound) {
+    btnQuickFullView.dataset.bound = 'true';
+    btnQuickFullView.addEventListener('click', () => {
+      closeQuickBusMode();
+      switchTab('transporte');
+    });
+  }
+
+  const btnQuickGps = document.getElementById('btn-quick-gps');
+  if (btnQuickGps && !btnQuickGps.dataset.bound) {
+    btnQuickGps.dataset.bound = 'true';
+    btnQuickGps.addEventListener('click', () => handleFindNearestStop(false));
+  }
+
+  const btnQuickWake = document.getElementById('btn-quick-wakelock');
+  if (btnQuickWake && !btnQuickWake.dataset.bound) {
+    btnQuickWake.dataset.bound = 'true';
+    if ('wakeLock' in navigator) {
+      btnQuickWake.style.display = 'inline-flex';
+      btnQuickWake.addEventListener('click', () => toggleQuickWakeLock());
+    }
+  }
+
+  const quickOrigins = document.getElementById('quick-bus-origins');
+  if (quickOrigins && !quickOrigins.dataset.bound) {
+    quickOrigins.dataset.bound = 'true';
+    quickOrigins.querySelectorAll('.quick-origin-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        quickBusOrigin = btn.dataset.quickOrigin || 'terminal';
+        openAlarmPickerId = null;
+        quickOrigins.querySelectorAll('.quick-origin-chip').forEach(b => b.classList.toggle('active', b === btn));
+        renderQuickBusOverlay();
+      });
+    });
+  }
+
+  const quickOverlay = document.getElementById('quick-bus-overlay');
+  if (quickOverlay && !quickOverlay.dataset.bound) {
+    quickOverlay.dataset.bound = 'true';
+    quickOverlay.addEventListener('click', (e) => {
+      if (e.target === quickOverlay) closeQuickBusMode();
     });
   }
 
@@ -1174,7 +1293,7 @@ function renderInicioColectivoShortcut() {
     : 'Consultá horarios, paradas cercanas y recorrido en vivo.';
 
   container.innerHTML = `
-    <div class="card inicio-colectivo-card" onclick="window.goToTab('transporte')" role="button" tabindex="0">
+    <div class="card inicio-colectivo-card" onclick="if(!event.target.closest('button')) window.goToTab('transporte')" role="button" tabindex="0">
       <div class="inicio-colectivo-left">
         <div class="inicio-colectivo-icon" aria-hidden="true">🚌</div>
         <div>
@@ -1185,7 +1304,10 @@ function renderInicioColectivoShortcut() {
           <p class="inicio-colectivo-desc">${summaryHtml}</p>
         </div>
       </div>
-      <span class="inicio-colectivo-cta">Ver horarios →</span>
+      <div class="inicio-colectivo-actions">
+        <button type="button" class="inicio-colectivo-quick-btn" onclick="window.openQuickBusMode()">⚡ Pantalla rápida</button>
+        <span class="inicio-colectivo-cta">Ver horarios →</span>
+      </div>
     </div>
   `;
 }
@@ -1226,6 +1348,97 @@ function renderTransporteEstado(fromCache = false) {
   `;
 }
 
+function makeDepartureAlarmId(dep) {
+  return `${dep.origen}_${dep.destino}_${dep.horaSalida}`;
+}
+
+function formatAlarmTriggerTime(ms) {
+  return new Date(ms).toLocaleTimeString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+}
+
+function renderTransporteAlarmsBar() {
+  const bar = document.getElementById('transporte-alarms-bar');
+  if (!bar) return;
+
+  const alarms = busNotificationService.getActiveAlarms();
+  const perm = busNotificationService.getPermissionStatus();
+
+  const alarmsHtml = alarms.map(a => {
+    const minsLeft = Math.max(1, Math.ceil((a.triggerAtMs - Date.now()) / 60000));
+    const triggerHHMM = formatAlarmTriggerTime(a.triggerAtMs);
+    return `
+      <div class="bus-alarm-active-chip">
+        <span>🔔 Aviso activo: <strong>${escapeHtml(a.horaSalida)} hs</strong> (${escapeHtml(a.origenNombre)} → ${escapeHtml(a.destinoNombre)}) · suena a las <strong>${escapeHtml(triggerHHMM)} hs</strong> (en ${minsLeft} min)</span>
+        <button type="button" class="bus-alarm-cancel-btn" onclick="window.cancelBusAlarm('${escapeHtml(a.id)}')" aria-label="Cancelar recordatorio">✕ Cancelar</button>
+      </div>
+    `;
+  }).join('');
+
+  let permBanner = '';
+  if (perm === 'default') {
+    permBanner = `
+      <div class="bus-notif-prompt">
+        <span>🔔 Activá las notificaciones para recibir avisos antes de que salga tu colectivo o ante desvíos.</span>
+        <button type="button" class="btn-enable-notif" onclick="window.enableBusNotifications()">Activar avisos</button>
+      </div>
+    `;
+  } else if (perm === 'denied') {
+    permBanner = `
+      <div class="bus-notif-status is-muted">
+        🔕 Notificaciones del sistema bloqueadas en tu navegador (los recordatorios igual sonarán con la app abierta).
+      </div>
+    `;
+  }
+
+  bar.innerHTML = alarmsHtml + permBanner;
+}
+
+function buildAlarmControlHtml(dep, isCustomQuery) {
+  if (dep.isTomorrow || isCustomQuery) return '';
+  const alarmId = makeDepartureAlarmId(dep);
+  latestNextDeparturesMap.set(alarmId, dep);
+
+  const active = busNotificationService.hasAlarm(alarmId);
+  if (active) {
+    return `
+      <div class="next-bus-alarm-row">
+        <button type="button" class="btn-bus-alarm is-active" onclick="window.cancelBusAlarm('${escapeHtml(alarmId)}')">
+          🔔 Aviso activado · Cancelar
+        </button>
+      </div>
+    `;
+  }
+
+  const isPickerOpen = openAlarmPickerId === alarmId;
+  const options = [];
+  if (dep.diffMin > 5) options.push({ min: 5, label: '5 min antes' });
+  if (dep.diffMin > 10) options.push({ min: 10, label: '10 min antes' });
+  if (dep.diffMin > 15) options.push({ min: 15, label: '15 min antes' });
+  if (options.length === 0) options.push({ min: 0, label: 'Avisar ahora / al salir' });
+
+  return `
+    <div class="next-bus-alarm-row">
+      <button type="button" class="btn-bus-alarm" onclick="window.toggleAlarmPicker('${escapeHtml(alarmId)}')">
+        🔔 Avisarme antes
+      </button>
+      ${isPickerOpen ? `
+        <div class="alarm-lead-options">
+          ${options.map(opt => `
+            <button type="button" class="alarm-lead-chip" onclick="window.scheduleBusAlarm('${escapeHtml(alarmId)}', ${opt.min})">
+              ${escapeHtml(opt.label)}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderTransporteNext() {
   const listEl = document.getElementById('transporte-next-list');
   const ctxEl = document.getElementById('transporte-active-context');
@@ -1233,6 +1446,7 @@ function renderTransporteNext() {
 
   const argNow = getArgentinaNow();
   const customMin = transporteCustomTime ? parseHHMM(transporteCustomTime) : null;
+  const isCustomQuery = Boolean(transporteCustomTime) || transporteDayMode !== 'auto';
   const { items, serviceKey, isTomorrowFallback } = getNextDepartures(transporteData, {
     punto: transporteOrigin,
     mode: transporteDayMode,
@@ -1268,6 +1482,7 @@ function renderTransporteNext() {
     const isFirst = idx === 0;
     const viaText = dep.viaLabel ? ` · ${dep.viaLabel}` : '';
     const trailSteps = dep.siguientes.slice(0, 4).map(s => `${s.nombre} ${s.hora}`).join(' → ');
+    const alarmHtml = buildAlarmControlHtml(dep, isCustomQuery);
 
     return `
       <div class="next-bus-item ${isFirst ? 'is-primary' : ''}">
@@ -1285,10 +1500,205 @@ function renderTransporteNext() {
             ${dep.esperaEnCabecera ? `<span class="next-bus-wait">⏳ Llega ${escapeHtml(dep.horaLlegada)} y espera</span>` : ''}
           </div>
           ${trailSteps ? `<div class="next-bus-trail">Después: ${escapeHtml(trailSteps)}</div>` : ''}
+          ${alarmHtml}
         </div>
       </div>
     `;
   }).join('');
+}
+
+// --- MODO PANTALLA RÁPIDA (WIDGET FULL-SCREEN) ---
+function openQuickBusMode() {
+  const overlay = document.getElementById('quick-bus-overlay');
+  if (!overlay) return;
+  isQuickBusModeOpen = true;
+  quickBusOrigin = transporteOrigin || 'terminal';
+  overlay.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+
+  document.querySelectorAll('.quick-origin-chip').forEach(b => {
+    b.classList.toggle('active', b.dataset.quickOrigin === quickBusOrigin);
+  });
+
+  renderQuickBusOverlay();
+}
+
+function closeQuickBusMode() {
+  const overlay = document.getElementById('quick-bus-overlay');
+  if (overlay) overlay.style.display = 'none';
+  isQuickBusModeOpen = false;
+  document.body.style.overflow = '';
+  releaseQuickWakeLock();
+}
+
+async function toggleQuickWakeLock() {
+  const btn = document.getElementById('btn-quick-wakelock');
+  if (wakeLockSentinel) {
+    await releaseQuickWakeLock();
+    return;
+  }
+  try {
+    wakeLockSentinel = await navigator.wakeLock.request('screen');
+    if (btn) {
+      btn.classList.add('is-active');
+      btn.textContent = '☀️ Pantalla encendida';
+    }
+    wakeLockSentinel.addEventListener('release', () => {
+      wakeLockSentinel = null;
+      if (btn) {
+        btn.classList.remove('is-active');
+        btn.textContent = '☀️ Pantalla fija';
+      }
+    });
+    showBusToast('☀️ Pantalla fija activada', 'La pantalla no se apagará mientras esperás el colectivo.', 'info');
+  } catch (_) {
+    showBusToast('Pantalla fija no disponible', 'Tu dispositivo no permitió mantener la pantalla encendida.', 'info');
+  }
+}
+
+async function releaseQuickWakeLock() {
+  if (wakeLockSentinel) {
+    try { await wakeLockSentinel.release(); } catch (_) {}
+    wakeLockSentinel = null;
+  }
+  const btn = document.getElementById('btn-quick-wakelock');
+  if (btn) {
+    btn.classList.remove('is-active');
+    btn.textContent = '☀️ Pantalla fija';
+  }
+}
+
+function renderQuickBusLiveGrid() {
+  const grid = document.getElementById('quick-bus-live-grid');
+  const clockEl = document.getElementById('quick-bus-clock');
+  if (clockEl) {
+    clockEl.textContent = `${getArgentinaNow().hhmm} hs`;
+  }
+  if (!grid || !transporteData) return;
+
+  const { ida, vuelta } = getLiveBusTickerData(transporteData);
+
+  const cardTpl = (item, isIda) => {
+    const dirTitle = isIda ? 'IDA → B° Militar' : 'VUELTA → Nehuén Che';
+    if (!item) {
+      return `
+        <div class="quick-counter-card ${isIda ? 'is-ida' : 'is-vuelta'}">
+          <div class="quick-counter-dir">${dirTitle}</div>
+          <div class="quick-counter-time">--:--</div>
+          <div class="quick-counter-stop">Sin servicio programado</div>
+        </div>
+      `;
+    }
+    const isLive = item.status === 'en_curso';
+    const statusLabel = isLive ? 'EN RECORRIDO · PRÓXIMA PARADA' : 'PRÓXIMA SALIDA';
+    return `
+      <div class="quick-counter-card ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}">
+        <div class="quick-counter-top">
+          <span class="quick-counter-dir">${isLive ? '<span class="header-bus-live-dot"></span>' : '🚌'} ${escapeHtml(dirTitle)}</span>
+          ${item.cocheLabel ? `<span class="quick-coche-tag">${escapeHtml(item.cocheLabel)}</span>` : ''}
+        </div>
+        <div class="quick-counter-time">${escapeHtml(item.countdown)}</div>
+        <div class="quick-counter-status">${statusLabel}</div>
+        <div class="quick-counter-stop">${escapeHtml(item.stopName)}</div>
+      </div>
+    `;
+  };
+
+  grid.innerHTML = `${cardTpl(ida, true)}${cardTpl(vuelta, false)}`;
+}
+
+function renderQuickBusOverlay() {
+  if (!isQuickBusModeOpen) return;
+  const grid = document.getElementById('quick-bus-live-grid');
+  const detourEl = document.getElementById('quick-bus-detour');
+  const depEl = document.getElementById('quick-bus-departure-card');
+  const alarmsEl = document.getElementById('quick-bus-alarms');
+
+  if (!transporteData) {
+    if (grid) grid.innerHTML = `<div class="quick-loading">Cargando horarios en vivo...</div>`;
+    return;
+  }
+
+  renderQuickBusLiveGrid();
+
+  // Desvío activo
+  if (detourEl) {
+    const estado = transporteData.estado;
+    if (estado && estado.tipo && estado.tipo !== 'normal' && estado.mensaje) {
+      detourEl.innerHTML = `
+        <div class="quick-detour-pill">
+          <span>${estado.tipo === 'suspendido' ? '🚫' : '🚧'}</span>
+          <span><strong>${escapeHtml(estado.tipo === 'desvio' ? 'Desvío activo:' : 'Aviso:')}</strong> ${escapeHtml(estado.mensaje)}</span>
+        </div>
+      `;
+    } else {
+      detourEl.innerHTML = '';
+    }
+  }
+
+  // Próxima salida desde la cabecera seleccionada
+  if (depEl) {
+    const { items } = getNextDepartures(transporteData, { punto: quickBusOrigin, mode: 'auto', limit: 1 });
+    const dep = items[0];
+    if (!dep) {
+      depEl.innerHTML = `<div class="quick-dep-empty">Sin salidas programadas desde este punto hoy.</div>`;
+    } else {
+      const alarmHtml = buildAlarmControlHtml(dep, false);
+      depEl.innerHTML = `
+        <div class="quick-dep-card">
+          <div class="quick-dep-main">
+            <div>
+              <div class="quick-dep-hour">${escapeHtml(dep.horaSalida)} hs <span class="quick-dep-count">${escapeHtml(dep.countdown)}</span></div>
+              <div class="quick-dep-dest">Hacia ${escapeHtml(dep.destinoNombre)}${dep.viaLabel ? ` · ${escapeHtml(dep.viaLabel)}` : ''}</div>
+            </div>
+            ${dep.cocheLabel ? `<span class="quick-coche-tag">${escapeHtml(dep.cocheLabel)}</span>` : ''}
+          </div>
+          ${alarmHtml}
+        </div>
+      `;
+    }
+  }
+
+  // Recordatorios activos dentro del overlay
+  if (alarmsEl) {
+    const alarms = busNotificationService.getActiveAlarms();
+    if (alarms.length === 0) {
+      alarmsEl.innerHTML = '';
+    } else {
+      alarmsEl.innerHTML = alarms.map(a => {
+        const triggerHHMM = formatAlarmTriggerTime(a.triggerAtMs);
+        return `
+          <div class="quick-alarm-row">
+            <span>🔔 Aviso a las <strong>${escapeHtml(triggerHHMM)} hs</strong> (${escapeHtml(a.horaSalida)} · ${escapeHtml(a.origenNombre)} → ${escapeHtml(a.destinoNombre)})</span>
+            <button type="button" class="quick-alarm-cancel" onclick="window.cancelBusAlarm('${escapeHtml(a.id)}')">✕</button>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function showBusToast(title, body = '', tone = 'info') {
+  const container = document.getElementById('bus-toast-container');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `bus-toast is-${tone}`;
+  toast.innerHTML = `
+    <div class="bus-toast-content">
+      <div class="bus-toast-title">${escapeHtml(title)}</div>
+      ${body ? `<div class="bus-toast-body">${escapeHtml(body)}</div>` : ''}
+    </div>
+    <button type="button" class="bus-toast-close" aria-label="Cerrar aviso">✕</button>
+  `;
+
+  toast.querySelector('.bus-toast-close')?.addEventListener('click', () => toast.remove());
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('is-hiding');
+    setTimeout(() => toast.remove(), 250);
+  }, tone === 'alert' ? 9000 : 4200);
 }
 
 function renderTransporteHorarios() {
@@ -1709,7 +2119,9 @@ function drawUserNearestOnMap(nearest) {
 function applyNearestStopResult(nearest, focusMap = false) {
   transporteNearest = nearest;
   const box = document.getElementById('transporte-nearest-result');
-  if (box && nearest) {
+  const quickBox = document.getElementById('quick-bus-nearest-box');
+
+  if (nearest) {
     const p = nearest.parada;
     const distLabel = nearest.distanceMeters >= 1000
       ? `${(nearest.distanceMeters / 1000).toFixed(1)} km`
@@ -1720,8 +2132,7 @@ function applyNearestStopResult(nearest, focusMap = false) {
       ? `<div class="nearest-est-line">🚌 Próximo${est[0].aproximado ? ' aprox.' : ''}: <strong>${escapeHtml(est[0].horaSalida)} hs</strong> (${escapeHtml(est[0].countdown)}) hacia ${escapeHtml(est[0].destinoNombre)}</div>`
       : '';
 
-    box.style.display = 'block';
-    box.innerHTML = `
+    const cardHtml = `
       <div class="nearest-stop-card">
         <div class="nearest-stop-top">
           <div>
@@ -1737,6 +2148,15 @@ function applyNearestStopResult(nearest, focusMap = false) {
         </div>
       </div>
     `;
+
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = cardHtml;
+    }
+    if (quickBox && isQuickBusModeOpen) {
+      quickBox.style.display = 'block';
+      quickBox.innerHTML = cardHtml;
+    }
   }
 
   if (focusMap && transporteMap) {
@@ -1746,19 +2166,21 @@ function applyNearestStopResult(nearest, focusMap = false) {
 
 function handleFindNearestStop(openMapAfter = false) {
   if (!transporteData?.paradas?.length) return;
-  const box = document.getElementById('transporte-nearest-result');
+  const targetBox = isQuickBusModeOpen
+    ? document.getElementById('quick-bus-nearest-box')
+    : document.getElementById('transporte-nearest-result');
 
   if (!navigator.geolocation) {
-    if (box) {
-      box.style.display = 'block';
-      box.innerHTML = `<div class="nearest-stop-error">Tu navegador no soporta ubicación GPS. Podés tocar cualquier lugar del mapa para encontrar la parada más cercana.</div>`;
+    if (targetBox) {
+      targetBox.style.display = 'block';
+      targetBox.innerHTML = `<div class="nearest-stop-error">Tu navegador no soporta ubicación GPS. Podés tocar cualquier lugar del mapa para encontrar la parada más cercana.</div>`;
     }
     return;
   }
 
-  if (box) {
-    box.style.display = 'block';
-    box.innerHTML = `<div class="nearest-stop-loading">📡 Buscando tu parada más cercana...</div>`;
+  if (targetBox) {
+    targetBox.style.display = 'block';
+    targetBox.innerHTML = `<div class="nearest-stop-loading">📡 Buscando tu parada más cercana...</div>`;
   }
 
   navigator.geolocation.getCurrentPosition(
@@ -1769,14 +2191,15 @@ function handleFindNearestStop(openMapAfter = false) {
       const result = { ...nearest, userLat: latitude, userLon: longitude };
       applyNearestStopResult(result, openMapAfter);
       if (openMapAfter) {
+        closeQuickBusMode();
         setTransporteSubtab('mapa');
         ensureTransporteMap().then(() => drawUserNearestOnMap(result));
       }
     },
     () => {
-      if (box) {
-        box.style.display = 'block';
-        box.innerHTML = `<div class="nearest-stop-error">No pudimos acceder a tu ubicación. Activá el GPS o abrí <strong>Mapa y Paradas</strong> y tocá tu ubicación en el mapa.</div>`;
+      if (targetBox) {
+        targetBox.style.display = 'block';
+        targetBox.innerHTML = `<div class="nearest-stop-error">No pudimos acceder a tu ubicación. Activá el GPS o abrí <strong>Mapa y Paradas</strong> y tocá tu ubicación en el mapa.</div>`;
       }
     },
     { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
@@ -1788,7 +2211,78 @@ window.goToTab = (tabId) => {
   switchTab(tabId);
 };
 
+window.openQuickBusMode = () => {
+  openQuickBusMode();
+};
+
+window.closeQuickBusMode = () => {
+  closeQuickBusMode();
+};
+
+window.enableBusNotifications = async () => {
+  const res = await busNotificationService.requestPermission();
+  renderTransporteAlarmsBar();
+  if (res === 'granted') {
+    showBusToast('🔔 Notificaciones activadas', 'Te avisaremos cuando programes un colectivo o haya un desvío nuevo.', 'success');
+    if (transporteData?.estado) {
+      busNotificationService.notifyDetourIfNew(transporteData.estado);
+    }
+  } else if (res === 'denied') {
+    showBusToast('Notificaciones bloqueadas', 'Igual podés usar recordatorios con sonido y aviso en pantalla.', 'info');
+  } else {
+    showBusToast('Avisos en pantalla activos', 'Este navegador usará sonido y aviso visual cuando llegue la hora.', 'info');
+  }
+};
+
+window.toggleAlarmPicker = (alarmId) => {
+  openAlarmPickerId = openAlarmPickerId === alarmId ? null : alarmId;
+  renderTransporteNext();
+  if (isQuickBusModeOpen) renderQuickBusOverlay();
+};
+
+window.scheduleBusAlarm = async (alarmId, leadMinutes) => {
+  const dep = latestNextDeparturesMap.get(alarmId);
+  if (!dep) return;
+
+  if (busNotificationService.getPermissionStatus() === 'default') {
+    await busNotificationService.requestPermission();
+  }
+
+  const argNow = getArgentinaNow();
+  const diffMin = Math.max(0, dep.depMin - argNow.minutesOfDay);
+  const alarm = busNotificationService.scheduleAlarm({
+    id: alarmId,
+    origenNombre: dep.origenNombre,
+    destinoNombre: dep.destinoNombre,
+    horaSalida: dep.horaSalida,
+    cocheLabel: dep.cocheLabel,
+    depInMs: diffMin * 60 * 1000,
+    leadMinutes
+  });
+
+  openAlarmPickerId = null;
+  renderTransporteAlarmsBar();
+  renderTransporteNext();
+  if (isQuickBusModeOpen) renderQuickBusOverlay();
+
+  const triggerHHMM = formatAlarmTriggerTime(alarm.triggerAtMs);
+  showBusToast(
+    `🔔 Recordatorio activado (${triggerHHMM} hs)`,
+    `Te avisamos antes del coche de las ${dep.horaSalida} hs desde ${dep.origenNombre} hacia ${dep.destinoNombre}.`,
+    'success'
+  );
+};
+
+window.cancelBusAlarm = (alarmId) => {
+  busNotificationService.cancelAlarm(alarmId);
+  renderTransporteAlarmsBar();
+  renderTransporteNext();
+  if (isQuickBusModeOpen) renderQuickBusOverlay();
+  showBusToast('Recordatorio cancelado', '', 'info');
+};
+
 window.focusTransporteStop = async (stopId) => {
+  closeQuickBusMode();
   if (currentTab !== 'transporte') {
     switchTab('transporte');
   }

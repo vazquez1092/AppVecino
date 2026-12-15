@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infojunin-core-v17';
+const CACHE_NAME = 'infojunin-core-v18';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS_TO_CACHE = [
   './src/services/dondeComerService.js',
   './src/services/estadiaService.js',
   './src/services/transporteService.js',
+  './src/services/busNotificationService.js',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
 ];
@@ -55,9 +56,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Estrategia Cache-First para assets estáticos locales
+  const isNav = event.request.mode === 'navigate';
+
+  // Estrategia Cache-First para assets estáticos locales (ignorando query en navegaciones como ?modo=rapido)
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.match(event.request, isNav ? { ignoreSearch: true } : undefined).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
@@ -74,6 +77,26 @@ self.addEventListener('fetch', (event) => {
     }).catch(() => {
       // Fallback si no hay conexión y no está en caché
       return caches.match('./index.html');
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification?.data?.url || './index.html?tab=transporte';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          client.postMessage({ type: 'OPEN_TAB', tab: 'transporte' });
+          return;
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
     })
   );
 });
