@@ -75,10 +75,12 @@ body {
   z-index: 40;
   background-color: var(--color-surface);
   border-bottom: 1px solid var(--color-border);
-  padding: 12px 18px;
+  padding: 10px 16px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px 12px;
   backdrop-filter: blur(10px);
 }
 
@@ -86,6 +88,8 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  order: 1;
+  flex-shrink: 0;
 }
 
 .brand-icon {
@@ -114,12 +118,109 @@ body {
   color: var(--color-text-muted);
 }
 
+/* Contador en vivo de colectivos en el encabezado (Ida y Vuelta) */
+.header-bus-ticker {
+  order: 3;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.header-bus-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #F8FAFC;
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.header-bus-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--color-primary);
+}
+
+.header-bus-pill.is-ida {
+  background: #F0F9FF;
+  border-color: #BAE6FD;
+}
+
+.header-bus-pill.is-vuelta {
+  background: #F0FDFA;
+  border-color: #99F6E4;
+}
+
+.header-bus-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.header-bus-dir {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--color-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-bus-pill.is-vuelta .header-bus-dir {
+  color: #0F766E;
+}
+
+.header-bus-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16A34A;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+}
+
+.header-bus-timer {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF;
+  background: var(--color-primary);
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.header-bus-pill.is-vuelta .header-bus-timer {
+  background: #0F766E;
+}
+
+.header-bus-stop {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .header-status-group {
+  order: 2;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .header-chip {
@@ -1083,8 +1184,34 @@ body {
   }
 
   .header {
-    padding: 14px 28px;
+    padding: 12px 24px;
     border-radius: 0 0 var(--radius-md) var(--radius-md);
+    flex-wrap: nowrap;
+    gap: 16px;
+  }
+
+  .header-bus-ticker {
+    order: 2;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 580px;
+    gap: 10px;
+  }
+
+  .header-bus-pill {
+    padding: 6px 12px;
+  }
+
+  .header-bus-dir {
+    font-size: 11px;
+  }
+
+  .header-bus-stop {
+    font-size: 11.5px;
+  }
+
+  .header-status-group {
+    order: 3;
   }
 
   .content-area {

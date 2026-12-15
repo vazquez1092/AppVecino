@@ -15,7 +15,8 @@ import {
   estimateStopDepartures,
   normalizeVueltaTimeline,
   formatViaLabel,
-  formatCocheLabel
+  formatCocheLabel,
+  getLiveBusTickerData
 } from './services/transporteService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
@@ -968,6 +969,7 @@ function initTransporte(data, fromCache = false) {
     transporteScheduleDay = argNow.isWeekend ? 'finde' : 'habiles';
   }
 
+  renderHeaderBusTicker();
   renderInicioColectivoShortcut();
   renderTransporteEstado(fromCache);
   renderTransporteNext();
@@ -977,6 +979,13 @@ function initTransporte(data, fromCache = false) {
 
   if (!transporteTickerStarted) {
     transporteTickerStarted = true;
+    // Contador en vivo cada segundo en el encabezado superior (ida y vuelta)
+    setInterval(() => {
+      if (!transporteData) return;
+      renderHeaderBusTicker();
+    }, 1000);
+
+    // Actualización cada minuto de tarjetas completas y acceso rápido
     setInterval(() => {
       if (!transporteData) return;
       renderInicioColectivoShortcut();
@@ -985,6 +994,43 @@ function initTransporte(data, fromCache = false) {
       }
     }, 60 * 1000);
   }
+}
+
+function renderHeaderBusTicker() {
+  const container = document.getElementById('header-bus-ticker');
+  if (!container || !transporteData) return;
+
+  const { ida, vuelta } = getLiveBusTickerData(transporteData);
+  if (!ida && !vuelta) {
+    container.style.display = 'none';
+    return;
+  }
+
+  const renderPill = (item, isIda) => {
+    if (!item) return '';
+    const dirLabel = isIda ? 'Ida → B° Militar' : 'Vuelta → Nehuén Che';
+    const isLive = item.status === 'en_curso';
+    const subLabel = isLive
+      ? `Próx: ${item.stopName}`
+      : `Sale: ${item.stopName}`;
+    const titleAttr = `${dirLabel} · ${subLabel} (${item.countdown})${item.cocheLabel ? ` · ${item.cocheLabel}` : ''}`;
+
+    return `
+      <button type="button" class="header-bus-pill ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}" onclick="window.goToTab('transporte')" title="${escapeHtml(titleAttr)}">
+        <div class="header-bus-pill-top">
+          <span class="header-bus-dir">
+            ${isLive ? '<span class="header-bus-live-dot" aria-hidden="true"></span>' : '🚌'}
+            ${escapeHtml(dirLabel)}
+          </span>
+          <span class="header-bus-timer">${escapeHtml(item.countdown)}</span>
+        </div>
+        <div class="header-bus-stop">${escapeHtml(subLabel)}</div>
+      </button>
+    `;
+  };
+
+  container.style.display = 'grid';
+  container.innerHTML = `${renderPill(ida, true)}${renderPill(vuelta, false)}`;
 }
 
 function bindTransporteControls() {

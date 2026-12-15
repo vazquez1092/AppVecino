@@ -345,6 +345,206 @@ export function estimateStopDepartures(data, parada, { mode = 'auto', timeMinute
   }));
 }
 
+export function getArgentinaNowWithSeconds() {
+  const now = new Date();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: ARG_TIMEZONE,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).formatToParts(now);
+
+  const map = {};
+  for (const p of parts) map[p.type] = p.value;
+
+  const weekdayStr = (map.weekday || '').toLowerCase();
+  const isWeekend = weekdayStr === 'sat' || weekdayStr === 'sun';
+  let hour = Number(map.hour);
+  if (hour === 24) hour = 0;
+  const minute = Number(map.minute) || 0;
+  const second = Number(map.second) || 0;
+
+  return {
+    weekdayStr,
+    isWeekend,
+    hour,
+    minute,
+    second,
+    secondsOfDay: hour * 3600 + minute * 60 + second
+  };
+}
+
+export function formatLiveTickerCountdown(remainingSec, isTomorrow = false) {
+  if (isTomorrow) return 'Mañana';
+  const sec = Math.max(0, Math.round(remainingSec));
+  if (sec < 3600) {
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
+  }
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  return m > 0 ? `${h}h ${m}m` : `${h}h`;
+}
+
+function resolveLegDirection(fromPunto, toPunto) {
+  const kmFrom = PUNTO_KM[fromPunto];
+  const kmTo = PUNTO_KM[toPunto];
+  if (kmFrom !== undefined && kmTo !== undefined && kmFrom !== kmTo) {
+    return kmTo > kmFrom ? 'ida' : 'vuelta';
+  }
+  if (toPunto === 'san-cabao' || toPunto === 'planta-girsu') return 'ida';
+  if (fromPunto === 'san-cabao' || fromPunto === 'planta-girsu') return 'vuelta';
+  return null;
+}
+
+function filterStopsForLeg(paradas, kmFrom, kmTo, por) {
+  const minKm = Math.min(kmFrom, kmTo);
+  const maxKm = Math.max(kmFrom, kmTo);
+
+  return (paradas || []).filter(p => {
+    if (p.km === null || !Number.isFinite(p.km) || p.extension) return false;
+    if (p.km < minKm || p.km > maxKm) return false;
+    const isRuta40 = p.sectorClave === 'ruta-40-sur' || p.sectorClave === 'salida-norte';
+    const isCentro =
+      p.sectorClave === 'centro' ||
+      p.sectorClave === 'los-pehuenes-y-sarmiento' ||
+      p.sectorClave === 'zona-norte' ||
+      p.sectorClave === 'hospital-y-terminal';
+    if (por === 'ruta-40' && isCentro && !p.cabecera) return false;
+    if (por === 'centro' && isRuta40 && !p.cabecera) return false;
+    return true;
+  });
+}
+
+function computeDirectionTicker(data, direction, serviceKey, nowSec) {
+  const vueltas = data?.servicios?.[serviceKey]?.vueltas || [];
+  const puntosMap = data?.puntos || {};
+  const paradas = data?.paradas || [];
+
+  let bestActive = null;
+  let bestUpcoming = null;
+
+  for (const vuelta of vueltas) {
+    const timeline = normalizeVueltaTimeline(vuelta);
+    const cocheLabel = formatCocheLabel(vuelta.coche);
+
+    for (let i = 0; i < timeline.length - 1; i++) {
+      const from = timeline[i];
+      const to = timeline[i + 1];
+      if (from.depMin === null || to.arrMin === null) continue;
+
+      const legDir = resolveLegDirection(from.punto, to.punto);
+      if (legDir !== direction) continue;
+
+      const depSec = from.depMin * 60;
+      const arrSec = to.arrMin * 60;
+      if (arrSec <= depSec) continue;
+
+      const destinoNombre = puntosMap[to.punto] || to.punto;
+      const origenNombre = puntosMap[from.punto] || from.punto;
+
+      // Caso 1: Coche circulando en este momento en ese sentido
+      if (nowSec >= depSec && nowSec < arrSec) {
+        const kmFrom = PUNTO_KM[from.punto];
+        const kmTo = PUNTO_KM[to.punto];
+        let nextStopName = destinoNombre;
+        let remainingSec = arrSec - nowSec;
+
+        if (kmFrom !== undefined && kmTo !== undefined && kmFrom !== kmTo) {
+          const frac = (nowSec - depSec) / (arrSec - depSec);
+          const currentKm = kmFrom + frac * (kmTo - kmFrom);
+          const legStops = filterStopsForLeg(paradas, kmFrom, kmTo, to.por);
+
+          let nextStop = null;
+          if (kmTo > kmFrom) {
+            const ahead = legStops
+              .filter(s => s.km > currentKm + 0.02)
+              .sort((a, b) => a.km - b.km);
+            nextStop = ahead[0] || null;
+          } else {
+            const ahead = legStops
+              .filter(s => s.km < currentKm - 0.02)
+              .sort((a, b) => b.km - a.km);
+            nextStop = ahead[0] || null;
+          }
+
+          if (nextStop) {
+            const stopFrac = Math.abs(nextStop.km - kmFrom) / Math.abs(kmTo - kmFrom);
+            const stopArrSec = depSec + stopFrac * (arrSec - depSec);
+            nextStopName = nextStop.nombre;
+            remainingSec = Math.max(1, Math.round(stopArrSec - nowSec));
+          }
+        }
+
+        const cand = {
+          status: 'en_curso',
+          direction,
+          cocheLabel,
+          destinoNombre,
+          stopName: nextStopName,
+          remainingSec,
+          countdown: formatLiveTickerCountdown(remainingSec, false),
+          isTomorrow: false
+        };
+        if (!bestActive || cand.remainingSec < bestActive.remainingSec) {
+          bestActive = cand;
+        }
+      } else if (depSec > nowSec) {
+        // Caso 2: Próxima salida programada en ese sentido
+        const remainingSec = depSec - nowSec;
+        const cand = {
+          status: 'proximo',
+          direction,
+          cocheLabel,
+          destinoNombre,
+          stopName: `${origenNombre} (${from.horaSalida})`,
+          remainingSec,
+          countdown: formatLiveTickerCountdown(remainingSec, false),
+          isTomorrow: false
+        };
+        if (!bestUpcoming || cand.remainingSec < bestUpcoming.remainingSec) {
+          bestUpcoming = cand;
+        }
+      }
+    }
+  }
+
+  return bestActive || bestUpcoming;
+}
+
+/**
+ * Devuelve el estado en vivo para el encabezado superior:
+ * - ida: próximo arribo a parada o próxima salida hacia Barrio Militar (norte)
+ * - vuelta: próximo arribo a parada o próxima salida hacia Nehuén Che (sur)
+ */
+export function getLiveBusTickerData(data) {
+  if (!data?.servicios) return { ida: null, vuelta: null };
+  const argNow = getArgentinaNowWithSeconds();
+  const todayKey = argNow.isWeekend ? 'finde' : 'habiles';
+  const nextDayKey = getNextDayServiceKey('auto', argNow);
+
+  let ida = computeDirectionTicker(data, 'ida', todayKey, argNow.secondsOfDay);
+  let vuelta = computeDirectionTicker(data, 'vuelta', todayKey, argNow.secondsOfDay);
+
+  if (!ida) {
+    const tom = computeDirectionTicker(data, 'ida', nextDayKey, 0);
+    if (tom) {
+      ida = { ...tom, isTomorrow: true, countdown: 'Mañana' };
+    }
+  }
+  if (!vuelta) {
+    const tom = computeDirectionTicker(data, 'vuelta', nextDayKey, 0);
+    if (tom) {
+      vuelta = { ...tom, isTomorrow: true, countdown: 'Mañana' };
+    }
+  }
+
+  return { ida, vuelta };
+}
+
 export const transporteService = {
   async getTransporte(forceRefresh = false) {
     if (!forceRefresh) {

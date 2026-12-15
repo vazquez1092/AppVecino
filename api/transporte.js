@@ -218,10 +218,17 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json(payload);
   } catch (err) {
-    console.error('[API /transporte] Error:', err.message);
-    return res.status(502).json({
-      ok: false,
-      error: 'No se pudo obtener la información de transporte urbano en este momento.'
-    });
+    console.warn('[API /transporte] Fuente temporalmente no disponible, usando respaldo:', err.message);
+    try {
+      const fallback = require('./transporte-fallback.json');
+      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300');
+      return res.status(200).json({ ...fallback, fromFallback: true });
+    } catch (fallbackErr) {
+      console.error('[API /transporte] Error cargando respaldo:', fallbackErr.message);
+      return res.status(502).json({
+        ok: false,
+        error: 'No se pudo obtener la información de transporte urbano en este momento.'
+      });
+    }
   }
 };
