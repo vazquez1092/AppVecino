@@ -170,6 +170,11 @@ body {
   font-size: 10.5px;
   font-weight: 800;
   color: var(--color-primary);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.header-bus-dir-text {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -177,6 +182,22 @@ body {
 
 .header-bus-pill.is-vuelta .header-bus-dir {
   color: #0F766E;
+}
+
+@media (max-width: 440px) {
+  .header-bus-pill {
+    padding: 5px 7px;
+  }
+
+  .header-bus-dir {
+    font-size: 9.5px;
+    gap: 3px;
+  }
+
+  .header-bus-timer {
+    font-size: 11px;
+    padding: 1px 5px;
+  }
 }
 
 .header-bus-live-dot {

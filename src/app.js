@@ -1020,7 +1020,7 @@ function renderHeaderBusTicker() {
         <div class="header-bus-pill-top">
           <span class="header-bus-dir">
             ${isLive ? '<span class="header-bus-live-dot" aria-hidden="true"></span>' : '🚌'}
-            ${escapeHtml(dirLabel)}
+            <span class="header-bus-dir-text">${escapeHtml(dirLabel)}</span>
           </span>
           <span class="header-bus-timer">${escapeHtml(item.countdown)}</span>
         </div>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infojunin-core-v16';
+const CACHE_NAME = 'infojunin-core-v17';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
