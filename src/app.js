@@ -3,7 +3,7 @@ import { farmaciasService } from './services/farmaciasService.js';
 import { telefonosService } from './services/telefonosService.js';
 import { avisosService } from './services/avisosService.js';
 import { climaService } from './services/climaService.js';
-import { fronteraService } from './services/fronteraService.js';
+import { fronteraService, computeEstadoPorHorario } from './services/fronteraService.js';
 import { dondeComerService } from './services/dondeComerService.js';
 import { estadiaService } from './services/estadiaService.js';
 import {
@@ -33,6 +33,7 @@ let estadiaRubros = [];
 let selectedEstadiaRubro = 'Todos';
 let searchEstadiaQuery = '';
 let latestClima = null;
+let latestPaso = null;
 
 // Estado de Colectivo Urbano
 let transporteData = null;
@@ -206,9 +207,15 @@ async function loadAllData() {
   ]);
 
   latestClima = climaRes.data || null;
+  latestPaso = pasoRes.data || null;
   renderClimaWidget(climaRes.data, climaRes.fromCache);
   updateHeaderClimaChip();
-  renderPasoFronterizoWidget(pasoRes.data);
+  renderPasoFronterizoWidget(latestPaso);
+
+  // Actualizar automáticamente el estado del paso al cruzar horario de apertura/cierre
+  setInterval(() => {
+    if (latestPaso) renderPasoFronterizoWidget(latestPaso);
+  }, 60 * 1000);
 
   // Colectivo Urbano
   initTransporte(transporteRes?.data || null, Boolean(transporteRes?.fromCache));
@@ -335,23 +342,16 @@ function renderPasoFronterizoWidget(paso) {
   const container = document.getElementById('widget-paso-fronterizo');
   if (!container || !paso) return;
 
-  const est = (paso.estado || '').toLowerCase();
-  let badgeClass = 'precaucion';
-  let cardToneClass = 'paso-precaucion';
-  let statusIcon = '⚠️';
+  const estadoActual = computeEstadoPorHorario(paso);
+  const est = estadoActual.toLowerCase();
+  let badgeClass = 'habilitado';
+  let cardToneClass = 'paso-habilitado';
+  let statusIcon = '🟢';
 
   if (est.includes('cerrado') || est.includes('inhabilitado')) {
     badgeClass = 'cerrado';
     cardToneClass = 'paso-cerrado';
     statusIcon = '🔴';
-  } else if (est.includes('precaución') || est.includes('precaucion') || est.includes('restringido') || est.includes('consultar')) {
-    badgeClass = 'precaucion';
-    cardToneClass = 'paso-precaucion';
-    statusIcon = '⚠️';
-  } else if (est.includes('habilitado') || est.includes('abierto') || est.includes('transitable')) {
-    badgeClass = 'habilitado';
-    cardToneClass = 'paso-habilitado';
-    statusIcon = '🟢';
   }
 
   const detalleLineas = (paso.detalle || '')
@@ -381,7 +381,7 @@ function renderPasoFronterizoWidget(paso) {
           <span class="paso-kicker">Paso Fronterizo · Argentina / Chile</span>
           <h4 class="paso-title">${escapeHtml(paso.nombre || 'Paso Mamuil Malal (Tromen)')}</h4>
         </div>
-        <span class="paso-badge ${badgeClass}">${statusIcon} ${escapeHtml(paso.estado || 'Consultar')}</span>
+        <span class="paso-badge ${badgeClass}">${statusIcon} ${escapeHtml(estadoActual)}</span>
       </div>
       ${detalleHtml}
       <div class="paso-footer">

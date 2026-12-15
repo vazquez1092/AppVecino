@@ -16,7 +16,7 @@ jobs:
         run: |
           python3 - << 'EOF'
           import os, json, urllib.request, re
-          from datetime import datetime, timezone
+          from datetime import datetime, timezone, timedelta
 
           url_fuente = "https://pasosfronterizos.com/paso-mamuil-malal.php"
           estado = "Habilitado"
@@ -39,25 +39,11 @@ jobs:
               html_limpio = re.sub(r"<(script|style|nav|header|footer)[^>]*>.*?</\1>", " ", html, flags=re.S | re.I)
               texto = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html_limpio))
 
-              # Recortar desde el título real de la ficha ("Paso Mamuil Malal" o "Estado del Paso")
+              # Recortar desde el título real de la ficha ("Paso Mamuil Malal")
               idx = texto.lower().find("paso mamuil malal")
               cuerpo = texto[idx:] if idx != -1 else texto
 
-              # 1. Estado del paso (buscando etiquetas reales de estado, no la intro)
-              m_est = re.search(r"(?:Estado(?:\s+actual|\s+del\s+paso)?\s*:?\s*)(Habilitado|Abierto|Cerrado|Inhabilitado|Transitable[^\.]{0,50})", cuerpo, re.I)
-              if not m_est:
-                  m_est = re.search(r"\b(Habilitado|Cerrado|Inhabilitado)\b", cuerpo[:1200], re.I)
-
-              if m_est:
-                  val = m_est.group(1) if m_est.lastindex else m_est.group(0)
-                  if re.search(r"Cerrado|Inhabilitado", val, re.I):
-                      estado = "Cerrado"
-                  elif re.search(r"precauci[oó]n|cadenas", val, re.I):
-                      estado = "Transitable con precaución"
-                  elif re.search(r"Habilitado|Abierto|Transitable", val, re.I):
-                      estado = "Habilitado"
-
-              # 2. Horario específico con horas (ej: 08:00 a 20:00)
+              # 1. Horario específico con horas (ej: 08:00 a 20:00)
               m_hor = re.search(r"((?:Horario(?:\s+de\s+verano|\s+de\s+atenci[oó]n)?\s*:?\s*)?\d{1,2}:\d{2}\s*(?:a|-|hs\.?\s*a)\s*\d{1,2}:\d{2}[^\.]{0,60})", cuerpo, re.I)
               if m_hor:
                   h_limpio = m_hor.group(1).strip().rstrip(".")
@@ -68,18 +54,31 @@ jobs:
                       h_limpio = f"Horario vigente: {h_limpio}"
                   horario_texto = f"{h_limpio}."
 
-              # 3. Estado de la ruta (RP 60 / ripio / cadenas / nieve)
+              # 2. Estado de la ruta (RP 60 / ripio / cadenas / nieve)
               m_rut = re.search(r"((?:Ruta\s*(?:Provincial\s*)?60|Estado\s+de\s+(?:la\s+)?ruta|Transitabilidad)\s*:?\s*[^\.]{10,120}\.)", cuerpo, re.I)
               if m_rut and "rutas chilenas" not in m_rut.group(1).lower():
                   ruta_texto = m_rut.group(1).strip()
 
-              # 4. Teléfono real (con números, ignorando la palabra suelta "teléfonos")
+              # 3. Teléfono real (con números, ignorando la palabra suelta "teléfonos")
               m_tel = re.search(r"((?:Gendarmer[ií]a|Tel[eé]fono|Contacto)[^\.]{0,40}?\+?\d[\d\s\-\(\)]{6,20})", cuerpo, re.I)
               if m_tel:
                   telefono_texto = m_tel.group(1).strip()
 
           except Exception as e:
               print("Aviso leyendo pasosfronterizos.com:", e)
+
+          # Determinar estado automáticamente según el rango horario y la hora local argentina (UTC-3)
+          open_min, close_min = 8 * 60, 20 * 60
+          m_rango = re.search(r"(\d{1,2}):(\d{2})\s*(?:hs\.?)?\s*(?:a|-|hasta)\s*(\d{1,2}):(\d{2})", horario_texto, re.I)
+          if m_rango:
+              o_m = int(m_rango.group(1)) * 60 + int(m_rango.group(2))
+              c_m = int(m_rango.group(3)) * 60 + int(m_rango.group(4))
+              if 0 <= o_m < c_m <= 1440:
+                  open_min, close_min = o_m, c_m
+
+          now_arg = datetime.now(timezone(timedelta(hours=-3)))
+          now_min = now_arg.hour * 60 + now_arg.minute
+          estado = "Habilitado" if open_min <= now_min < close_min else "Cerrado"
 
           detalle_completo = "\n".join([
               horario_texto,
