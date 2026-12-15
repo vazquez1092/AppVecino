@@ -6,6 +6,17 @@ import { climaService } from './services/climaService.js';
 import { fronteraService } from './services/fronteraService.js';
 import { dondeComerService } from './services/dondeComerService.js';
 import { estadiaService } from './services/estadiaService.js';
+import {
+  transporteService,
+  getArgentinaNow,
+  parseHHMM,
+  getNextDepartures,
+  findNearestStop,
+  estimateStopDepartures,
+  normalizeVueltaTimeline,
+  formatViaLabel,
+  formatCocheLabel
+} from './services/transporteService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -22,6 +33,22 @@ let estadiaRubros = [];
 let selectedEstadiaRubro = 'Todos';
 let searchEstadiaQuery = '';
 let latestClima = null;
+
+// Estado de Colectivo Urbano
+let transporteData = null;
+let transporteOrigin = 'terminal';
+let transporteDayMode = 'auto';
+let transporteCustomTime = null;
+let transporteSubtab = 'horarios';
+let transporteScheduleDay = null;
+let transporteFranja = 'todos';
+let transporteParadaQuery = '';
+let transporteNearest = null;
+let transporteMap = null;
+let transporteMapMarkers = new Map();
+let transporteUserLayer = null;
+let leafletLoadPromise = null;
+let transporteTickerStarted = false;
 
 // --- Inicialización de la Aplicación ---
 document.addEventListener('DOMContentLoaded', () => {
@@ -72,9 +99,13 @@ function initNavigation() {
 function switchTab(tabId) {
   currentTab = tabId;
 
-  // Actualizar botones inferiores
+  // Actualizar botones inferiores y centrar el activo en móviles con scroll horizontal
   document.querySelectorAll('.nav-tab').forEach(t => {
-    t.classList.toggle('active', t.dataset.target === tabId);
+    const isActive = t.dataset.target === tabId;
+    t.classList.toggle('active', isActive);
+    if (isActive && typeof t.scrollIntoView === 'function') {
+      t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
   });
 
   // Mostrar sección activa
@@ -84,6 +115,16 @@ function switchTab(tabId) {
 
   // Mostrar clima en el encabezado en todas las pestañas menos Inicio
   updateHeaderClimaChip();
+
+  // Al entrar a Colectivo, refrescar cuenta regresiva y tamaño de mapa si corresponde
+  if (tabId === 'transporte' && transporteData) {
+    renderTransporteNext();
+    if (transporteSubtab === 'mapa') {
+      ensureTransporteMap().then(() => {
+        setTimeout(() => transporteMap?.invalidateSize(), 120);
+      });
+    }
+  }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -155,9 +196,10 @@ async function loadAllData() {
   loadDondeComer();
   loadEstadia();
 
-  const [climaRes, pasoRes] = await Promise.all([
+  const [climaRes, pasoRes, transporteRes] = await Promise.all([
     climaService.getClima(),
     fronteraService.getEstadoPaso('mamuil_malal'),
+    transporteService.getTransporte(),
     renderFarmaciaTurno(),
     loadRadios(),
     loadTelefonos()
@@ -168,7 +210,11 @@ async function loadAllData() {
   updateHeaderClimaChip();
   renderPasoFronterizoWidget(pasoRes.data);
 
+  // Colectivo Urbano
+  initTransporte(transporteRes?.data || null, Boolean(transporteRes?.fromCache));
+
   const autoAlerts = [
+    ...transporteService.buildAutoAlerts(transporteRes?.data),
     ...climaService.buildAutoAlerts(climaRes.data)
   ];
   await renderAvisos(autoAlerts);
@@ -352,12 +398,25 @@ async function renderFarmaciaTurno() {
 
   const { data: turno, fromCache } = await farmaciasService.getTurnoActual();
 
-  const template = (t) => {
+  const template = (t, isInicio = false) => {
+    const clickableAttrs = isInicio
+      ? `role="button" tabindex="0" aria-label="Ver todas las farmacias de Junín"`
+      : '';
+    const clickableClass = isInicio ? ' card-turno-clickable' : '';
+    const moreFooter = isInicio
+      ? `
+        <div class="turno-more-footer">
+          <span>Ver todas las farmacias de Junín →</span>
+        </div>
+      `
+      : '';
+
     if (!t) {
       return `
-        <div class="card card-turno-hero">
+        <div class="card card-turno-hero${clickableClass}" ${clickableAttrs}>
           <span class="badge-turno">Sin información de turno</span>
-          <p class="view-desc">Verifica el cronograma general debajo o consulta telefónicamente.</p>
+          <p class="view-desc">Tocá aquí para ver todas las farmacias de Junín de los Andes.</p>
+          ${moreFooter}
         </div>
       `;
     }
@@ -365,7 +424,7 @@ async function renderFarmaciaTurno() {
     const cacheNotice = fromCache ? `<p style="font-size:11px;color:#D97706;margin-top:6px;">⚠️ Datos de última sincronización (offline)</p>` : '';
 
     return `
-      <div class="card card-turno-hero">
+      <div class="card card-turno-hero${clickableClass}" ${clickableAttrs}>
         <span class="badge-turno">🟢 Farmacia de Turno Hoy</span>
         <h3 class="turno-farmacia-nombre">${t.nombre}</h3>
         <p class="turno-direccion">📍 ${t.direccion || 'Junín de los Andes'}</p>
@@ -378,13 +437,29 @@ async function renderFarmaciaTurno() {
           ${t.telefono ? `<a href="tel:${t.telefono}" class="btn-action btn-action-call">📞 Llamar</a>` : ''}
           ${t.whatsapp ? `<a href="https://wa.me/${t.whatsapp}" target="_blank" rel="noopener" class="btn-action btn-action-wsp">💬 WhatsApp</a>` : ''}
         </div>
+        ${moreFooter}
       </div>
     `;
   };
 
-  const html = template(turno);
-  if (containerInicio) containerInicio.innerHTML = html;
-  if (containerFarmacias) containerFarmacias.innerHTML = html;
+  if (containerInicio) {
+    containerInicio.innerHTML = template(turno, true);
+    const heroCard = containerInicio.querySelector('.card-turno-clickable');
+    if (heroCard) {
+      heroCard.addEventListener('click', (e) => {
+        if (e.target.closest('a, button')) return;
+        switchTab('farmacias');
+      });
+      heroCard.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target.closest('a, button')) return;
+          e.preventDefault();
+          switchTab('farmacias');
+        }
+      });
+    }
+  }
+  if (containerFarmacias) containerFarmacias.innerHTML = template(turno, false);
 
   // Cargar lista completa de farmacias en la pestaña Farmacias
   const listContainer = document.getElementById('todas-farmacias-list');
@@ -518,6 +593,13 @@ async function renderAvisos(autoAlerts = []) {
         </div>
         <h4 style="font-size:15px;font-weight:800;color:var(--color-text-main);">${escapeHtml(aviso.titulo || '')}</h4>
         <p style="font-size:13px;color:var(--color-text-muted);margin-top:4px;white-space:pre-line;">${escapeHtml(aviso.contenido || '')}</p>
+        ${aviso.actionTab ? `
+          <div style="margin-top:8px;">
+            <button type="button" class="aviso-action-btn" onclick="window.goToTab('${escapeHtml(aviso.actionTab)}')">
+              ${escapeHtml(aviso.actionLabel || 'Ver más →')}
+            </button>
+          </div>
+        ` : ''}
       </div>
     `;
   }).join('');
@@ -868,7 +950,820 @@ function renderEstadiaList() {
   }).join('');
 }
 
+// --- RENDERIZADO: Colectivo Urbano ---
+function initTransporte(data, fromCache = false) {
+  transporteData = data;
+  bindTransporteControls();
+
+  if (!data) {
+    const nextList = document.getElementById('transporte-next-list');
+    if (nextList) {
+      nextList.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:8px 0;">No se pudieron cargar los horarios del colectivo en este momento.</p>`;
+    }
+    return;
+  }
+
+  const argNow = getArgentinaNow();
+  if (!transporteScheduleDay) {
+    transporteScheduleDay = argNow.isWeekend ? 'finde' : 'habiles';
+  }
+
+  renderInicioColectivoShortcut();
+  renderTransporteEstado(fromCache);
+  renderTransporteNext();
+  renderTransporteHorarios();
+  renderTransporteParadas();
+  renderTransporteBoleto();
+
+  if (!transporteTickerStarted) {
+    transporteTickerStarted = true;
+    setInterval(() => {
+      if (!transporteData) return;
+      renderInicioColectivoShortcut();
+      if (currentTab === 'transporte' && !transporteCustomTime && transporteDayMode === 'auto') {
+        renderTransporteNext();
+      }
+    }, 60 * 1000);
+  }
+}
+
+function bindTransporteControls() {
+  const originTabs = document.getElementById('transporte-origin-tabs');
+  if (originTabs && !originTabs.dataset.bound) {
+    originTabs.dataset.bound = 'true';
+    originTabs.querySelectorAll('.origin-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        transporteOrigin = btn.dataset.origin || 'terminal';
+        originTabs.querySelectorAll('.origin-pill').forEach(b => b.classList.toggle('active', b === btn));
+        renderTransporteNext();
+      });
+    });
+  }
+
+  const toggleCustomBtn = document.getElementById('btn-toggle-custom-time');
+  const customPanel = document.getElementById('transporte-custom-time-panel');
+  const daySelect = document.getElementById('transporte-day-select');
+  const timeInput = document.getElementById('transporte-time-input');
+  const resetNowBtn = document.getElementById('btn-reset-now');
+
+  if (toggleCustomBtn && !toggleCustomBtn.dataset.bound) {
+    toggleCustomBtn.dataset.bound = 'true';
+    toggleCustomBtn.addEventListener('click', () => {
+      if (!customPanel) return;
+      const isHidden = customPanel.style.display === 'none';
+      customPanel.style.display = isHidden ? 'flex' : 'none';
+      if (isHidden && timeInput && !timeInput.value) {
+        timeInput.value = getArgentinaNow().hhmm;
+      }
+    });
+  }
+
+  if (daySelect && !daySelect.dataset.bound) {
+    daySelect.dataset.bound = 'true';
+    daySelect.addEventListener('change', (e) => {
+      transporteDayMode = e.target.value || 'auto';
+      renderTransporteNext();
+    });
+  }
+
+  if (timeInput && !timeInput.dataset.bound) {
+    timeInput.dataset.bound = 'true';
+    timeInput.addEventListener('change', (e) => {
+      transporteCustomTime = e.target.value || null;
+      renderTransporteNext();
+    });
+  }
+
+  if (resetNowBtn && !resetNowBtn.dataset.bound) {
+    resetNowBtn.dataset.bound = 'true';
+    resetNowBtn.addEventListener('click', () => {
+      transporteDayMode = 'auto';
+      transporteCustomTime = null;
+      if (daySelect) daySelect.value = 'auto';
+      if (timeInput) timeInput.value = getArgentinaNow().hhmm;
+      renderTransporteNext();
+    });
+  }
+
+  const btnNearest = document.getElementById('btn-parada-cercana');
+  if (btnNearest && !btnNearest.dataset.bound) {
+    btnNearest.dataset.bound = 'true';
+    btnNearest.addEventListener('click', () => handleFindNearestStop(false));
+  }
+
+  const btnMapGps = document.getElementById('btn-map-gps');
+  if (btnMapGps && !btnMapGps.dataset.bound) {
+    btnMapGps.dataset.bound = 'true';
+    btnMapGps.addEventListener('click', () => handleFindNearestStop(true));
+  }
+
+  // Sub-pestañas: Horarios / Mapa y Paradas / Boleto
+  const subtabs = document.querySelectorAll('.transporte-subtab');
+  subtabs.forEach(btn => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = 'true';
+    btn.addEventListener('click', () => {
+      setTransporteSubtab(btn.dataset.subtab || 'horarios');
+    });
+  });
+
+  // Switch de día en Horarios
+  document.querySelectorAll('.day-switch-btn').forEach(btn => {
+    if (btn.dataset.bound) return;
+    btn.dataset.bound = 'true';
+    btn.addEventListener('click', () => {
+      transporteScheduleDay = btn.dataset.scheduleDay || 'habiles';
+      transporteFranja = 'todos';
+      renderTransporteHorarios();
+    });
+  });
+
+  // Buscador de paradas
+  const searchParadas = document.getElementById('search-paradas');
+  if (searchParadas && !searchParadas.dataset.bound) {
+    searchParadas.dataset.bound = 'true';
+    searchParadas.addEventListener('input', (e) => {
+      transporteParadaQuery = e.target.value.trim().toLowerCase();
+      renderTransporteParadas();
+    });
+  }
+}
+
+function setTransporteSubtab(subtabId) {
+  transporteSubtab = subtabId;
+  document.querySelectorAll('.transporte-subtab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.subtab === subtabId);
+  });
+  document.querySelectorAll('.transporte-subpanel').forEach(panel => {
+    panel.classList.toggle('active', panel.id === `transporte-panel-${subtabId}`);
+  });
+
+  if (subtabId === 'mapa') {
+    ensureTransporteMap().then(() => {
+      setTimeout(() => transporteMap?.invalidateSize(), 120);
+    });
+  }
+}
+
+function getCocheBadgeClass(coche) {
+  if (!coche) return 'coche-pill-neutral';
+  const c = String(coche).toLowerCase();
+  if (c === 'a') return 'coche-pill-a';
+  if (c === 'b') return 'coche-pill-b';
+  if (c === 'refuerzo') return 'coche-pill-refuerzo';
+  return 'coche-pill-neutral';
+}
+
+function renderInicioColectivoShortcut() {
+  const container = document.getElementById('inicio-colectivo-shortcut');
+  if (!container || !transporteData) return;
+
+  const { items } = getNextDepartures(transporteData, { punto: 'terminal', mode: 'auto', limit: 1 });
+  const next = items[0];
+  const estado = transporteData.estado;
+  const tieneAlerta = estado && estado.tipo && estado.tipo !== 'normal' && estado.mensaje;
+
+  const summaryHtml = next
+    ? `Próximo desde Terminal: <strong>${escapeHtml(next.horaSalida)} hs</strong> (${escapeHtml(next.countdown)}) hacia <strong>${escapeHtml(next.destinoNombre)}</strong>`
+    : 'Consultá horarios, paradas cercanas y recorrido en vivo.';
+
+  container.innerHTML = `
+    <div class="card inicio-colectivo-card" onclick="window.goToTab('transporte')" role="button" tabindex="0">
+      <div class="inicio-colectivo-left">
+        <div class="inicio-colectivo-icon" aria-hidden="true">🚌</div>
+        <div>
+          <div class="inicio-colectivo-title-row">
+            <span class="inicio-colectivo-title">Colectivo Urbano</span>
+            ${tieneAlerta ? `<span class="inicio-colectivo-alert-pill">⚠️ ${escapeHtml(estado.tipo === 'desvio' ? 'Desvío activo' : estado.tipo === 'suspendido' ? 'Suspendido' : 'Demoras')}</span>` : ''}
+          </div>
+          <p class="inicio-colectivo-desc">${summaryHtml}</p>
+        </div>
+      </div>
+      <span class="inicio-colectivo-cta">Ver horarios →</span>
+    </div>
+  `;
+}
+
+function renderTransporteEstado(fromCache = false) {
+  const pill = document.getElementById('transporte-status-pill');
+  const banner = document.getElementById('transporte-estado-banner');
+  if (!transporteData) return;
+
+  const paradasCount = transporteData.paradas?.length || 0;
+  if (pill) {
+    const cacheTag = fromCache ? ' · Offline' : '';
+    pill.textContent = `${paradasCount} paradas${cacheTag}`;
+  }
+
+  if (!banner) return;
+  const estado = transporteData.estado;
+  if (!estado || !estado.tipo || estado.tipo === 'normal' || !estado.mensaje) {
+    banner.innerHTML = '';
+    return;
+  }
+
+  const isRed = estado.tipo === 'suspendido';
+  const titleMap = {
+    desvio: 'Servicio con desvío temporal',
+    demoras: 'Servicio con demoras',
+    suspendido: 'Servicio suspendido'
+  };
+
+  banner.innerHTML = `
+    <div class="card transporte-alert-banner ${isRed ? 'is-danger' : 'is-warning'}" role="alert">
+      <div class="transporte-alert-icon" aria-hidden="true">${isRed ? '🚫' : '🚧'}</div>
+      <div>
+        <div class="transporte-alert-title">${escapeHtml(titleMap[estado.tipo] || 'Aviso del servicio')}</div>
+        <p class="transporte-alert-msg">${escapeHtml(estado.mensaje)}</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderTransporteNext() {
+  const listEl = document.getElementById('transporte-next-list');
+  const ctxEl = document.getElementById('transporte-active-context');
+  if (!listEl || !transporteData) return;
+
+  const argNow = getArgentinaNow();
+  const customMin = transporteCustomTime ? parseHHMM(transporteCustomTime) : null;
+  const { items, serviceKey, isTomorrowFallback } = getNextDepartures(transporteData, {
+    punto: transporteOrigin,
+    mode: transporteDayMode,
+    timeMinutes: customMin,
+    limit: 3
+  });
+
+  if (ctxEl) {
+    const dayLabel = serviceKey === 'finde' ? 'Sáb, Dom y Feriados' : 'Lunes a viernes';
+    const timeLabel = transporteCustomTime ? `${transporteCustomTime} hs` : `${argNow.hhmm} hs`;
+    ctxEl.textContent = `${dayLabel} · ${timeLabel}`;
+  }
+
+  if (items.length === 0) {
+    const extraHint = transporteOrigin === 'san-cabao' && serviceKey === 'finde'
+      ? 'La extensión a San Cabao funciona únicamente de lunes a viernes.'
+      : 'Probá seleccionando otro día u horario.';
+    listEl.innerHTML = `
+      <div class="transporte-empty-box">
+        <strong>Sin salidas programadas desde este punto</strong>
+        <p>${escapeHtml(extraHint)}</p>
+      </div>
+    `;
+    return;
+  }
+
+  const tomorrowBanner = isTomorrowFallback
+    ? `<div class="transporte-tomorrow-note">🌙 No quedan más salidas por hoy. Estas son las primeras de mañana:</div>`
+    : '';
+
+  listEl.innerHTML = tomorrowBanner + items.map((dep, idx) => {
+    const isNow = !dep.isTomorrow && dep.diffMin <= 2;
+    const isFirst = idx === 0;
+    const viaText = dep.viaLabel ? ` · ${dep.viaLabel}` : '';
+    const trailSteps = dep.siguientes.slice(0, 4).map(s => `${s.nombre} ${s.hora}`).join(' → ');
+
+    return `
+      <div class="next-bus-item ${isFirst ? 'is-primary' : ''}">
+        <div class="next-bus-time-col">
+          <div class="next-bus-hour">${escapeHtml(dep.horaSalida)}</div>
+          <span class="next-bus-countdown ${isNow ? 'is-now' : ''}">${escapeHtml(dep.countdown)}</span>
+        </div>
+
+        <div class="next-bus-info-col">
+          <div class="next-bus-dest">Hacia ${escapeHtml(dep.destinoNombre)}<span class="next-bus-via">${escapeHtml(viaText)}</span></div>
+          <div class="next-bus-badges">
+            ${dep.cocheLabel ? `<span class="coche-pill ${getCocheBadgeClass(dep.coche)}">${escapeHtml(dep.cocheLabel)}</span>` : ''}
+            ${dep.esSanCabao ? `<span class="coche-pill coche-pill-sancabao">Extensión San Cabao</span>` : ''}
+            ${dep.esGirsu ? `<span class="coche-pill coche-pill-girsu">Planta GIRSU</span>` : ''}
+            ${dep.esperaEnCabecera ? `<span class="next-bus-wait">⏳ Llega ${escapeHtml(dep.horaLlegada)} y espera</span>` : ''}
+          </div>
+          ${trailSteps ? `<div class="next-bus-trail">Después: ${escapeHtml(trailSteps)}</div>` : ''}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTransporteHorarios() {
+  const listEl = document.getElementById('transporte-horarios-list');
+  const franjaBar = document.getElementById('transporte-franja-bar');
+  if (!listEl || !transporteData) return;
+
+  const dayKey = transporteScheduleDay || (getArgentinaNow().isWeekend ? 'finde' : 'habiles');
+  const habilesCount = transporteData.servicios?.habiles?.vueltas?.length || 0;
+  const findeCount = transporteData.servicios?.finde?.vueltas?.length || 0;
+
+  document.querySelectorAll('.day-switch-btn').forEach(btn => {
+    const key = btn.dataset.scheduleDay;
+    btn.classList.toggle('active', key === dayKey);
+    if (key === 'habiles') btn.textContent = `Lunes a viernes (${habilesCount})`;
+    if (key === 'finde') btn.textContent = `Sáb, Dom y Feriados (${findeCount})`;
+  });
+
+  // Filtros de franja horaria
+  if (franjaBar) {
+    const filters = [
+      { id: 'todos', label: 'Todos' },
+      { id: 'manana', label: '🌅 Mañana (hasta 12h)' },
+      { id: 'tarde', label: '☀️ Tarde (12h a 19h)' },
+      { id: 'noche', label: '🌙 Noche (desde 19h)' }
+    ];
+    if (dayKey === 'habiles') {
+      filters.push({ id: 'san-cabao', label: '🏔️ San Cabao' });
+    }
+
+    franjaBar.innerHTML = filters.map(f => `
+      <button type="button" class="rubro-chip ${transporteFranja === f.id ? 'active' : ''}" data-franja="${f.id}">
+        ${f.label}
+      </button>
+    `).join('');
+
+    franjaBar.querySelectorAll('.rubro-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        transporteFranja = btn.dataset.franja || 'todos';
+        renderTransporteHorarios();
+      });
+    });
+  }
+
+  const vueltas = transporteData.servicios?.[dayKey]?.vueltas || [];
+  const puntosMap = transporteData.puntos || {};
+  const argNow = getArgentinaNow();
+  const isTodayMode = (dayKey === 'finde') === argNow.isWeekend;
+
+  // Encontrar la primera vuelta que todavía no terminó (para resaltar PRÓXIMO)
+  let nextHighlightIdx = -1;
+  if (isTodayMode) {
+    vueltas.forEach((v, idx) => {
+      if (nextHighlightIdx !== -1) return;
+      const tl = normalizeVueltaTimeline(v);
+      const startMin = tl[0]?.depMin ?? 0;
+      if (startMin >= argNow.minutesOfDay) {
+        nextHighlightIdx = idx;
+      }
+    });
+  }
+
+  const filtered = vueltas
+    .map((v, idx) => ({ v, idx, tl: normalizeVueltaTimeline(v) }))
+    .filter(({ tl }) => {
+      const startMin = tl[0]?.depMin ?? 0;
+      if (transporteFranja === 'manana') return startMin < 12 * 60;
+      if (transporteFranja === 'tarde') return startMin >= 12 * 60 && startMin < 19 * 60;
+      if (transporteFranja === 'noche') return startMin >= 19 * 60;
+      if (transporteFranja === 'san-cabao') return tl.some(s => s.punto === 'san-cabao');
+      return true;
+    });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No hay servicios en esta franja horaria.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(({ v, idx, tl }) => {
+    const first = tl[0];
+    const last = tl[tl.length - 1];
+    const cocheLabel = formatCocheLabel(v.coche);
+    const hasSanCabao = tl.some(s => s.punto === 'san-cabao');
+    const hasGirsu = tl.some(s => s.punto === 'planta-girsu');
+    const isNext = idx === nextHighlightIdx;
+
+    const stepsHtml = tl.map((step, sIdx) => {
+      const nombre = puntosMap[step.punto] || step.punto;
+      const via = step.por ? formatViaLabel(step.por) : '';
+      const timeTxt = step.sale && step.sale !== step.hora
+        ? `${step.hora} → sale ${step.sale}`
+        : step.hora;
+      const arrow = sIdx > 0
+        ? `<span class="trip-step-arrow" aria-hidden="true">→${via ? ` <small>${escapeHtml(via)}</small>` : ''}</span>`
+        : '';
+      return `
+        ${arrow}
+        <span class="trip-step-pill ${step.punto === 'san-cabao' ? 'is-sancabao' : ''} ${step.punto === 'planta-girsu' ? 'is-girsu' : ''}">
+          <strong>${escapeHtml(nombre)}</strong> ${escapeHtml(timeTxt)}
+        </span>
+      `;
+    }).join('');
+
+    return `
+      <div class="card trip-card ${isNext ? 'is-next-trip' : ''}">
+        <div class="trip-card-head">
+          <div class="trip-time-range">
+            <span>${escapeHtml(first?.hora || '')} a ${escapeHtml(last?.hora || '')} hs</span>
+            ${isNext ? `<span class="trip-next-badge">PRÓXIMO</span>` : ''}
+          </div>
+          <div class="trip-badges">
+            ${cocheLabel ? `<span class="coche-pill ${getCocheBadgeClass(v.coche)}">${escapeHtml(cocheLabel)}</span>` : ''}
+            ${hasSanCabao ? `<span class="coche-pill coche-pill-sancabao">San Cabao</span>` : ''}
+            ${hasGirsu ? `<span class="coche-pill coche-pill-girsu">Planta GIRSU</span>` : ''}
+          </div>
+        </div>
+        <div class="trip-steps-chain">${stepsHtml}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTransporteParadas() {
+  const container = document.getElementById('transporte-paradas-list');
+  if (!container || !transporteData) return;
+
+  const paradas = transporteData.paradas || [];
+  const sectores = transporteData.sectores || [];
+  const q = transporteParadaQuery;
+
+  const grouped = sectores
+    .map(sec => {
+      const items = paradas.filter(p => {
+        if (p.sectorClave !== sec.clave) return false;
+        if (!q) return true;
+        const hay = `${p.nombre} ${p.referencia} ${p.sectorNombre}`.toLowerCase();
+        return hay.includes(q);
+      });
+      return { ...sec, items };
+    })
+    .filter(sec => sec.items.length > 0);
+
+  if (grouped.length === 0) {
+    container.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se encontraron paradas con ese nombre o calle.</p>`;
+    return;
+  }
+
+  container.innerHTML = grouped.map((sec, idx) => `
+    <details class="card sector-accordion" ${q || idx === 0 ? 'open' : ''}>
+      <summary class="sector-summary">
+        <span class="sector-title">${escapeHtml(sec.nombre)}</span>
+        <span class="sector-count">${sec.items.length} ${sec.items.length === 1 ? 'parada' : 'paradas'}</span>
+      </summary>
+      <div class="sector-stops-list">
+        ${sec.items.map(p => {
+          const walkUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
+          return `
+            <div class="stop-row">
+              <div class="stop-row-info" onclick="window.focusTransporteStop('${escapeHtml(p.id)}')" role="button" tabindex="0">
+                <div class="stop-row-name">
+                  ${p.cabecera ? '<span class="stop-cabecera-dot" title="Cabecera">●</span>' : ''}
+                  ${escapeHtml(p.nombre)}
+                </div>
+                ${p.referencia ? `<div class="stop-row-ref">${escapeHtml(p.referencia)}</div>` : ''}
+              </div>
+              <div class="stop-row-actions">
+                <button type="button" class="btn-stop-mini" onclick="window.focusTransporteStop('${escapeHtml(p.id)}')">🗺️ Ver</button>
+                <a href="${walkUrl}" target="_blank" rel="noopener" class="btn-stop-mini btn-stop-walk">🚶 Ir</a>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    </details>
+  `).join('');
+}
+
+function renderTransporteBoleto() {
+  const container = document.getElementById('transporte-boleto-content');
+  if (!container || !transporteData?.boleto) return;
+
+  const { empresa, resumen, tarifas, emision, recarga, faqs } = transporteData.boleto;
+
+  const tarifasHtml = (tarifas || []).map(t => {
+    const isFree = t.precio === '$0' || /gratis/i.test(t.precio);
+    return `
+      <div class="fare-box ${isFree ? 'is-free' : ''}">
+        <span class="fare-label">${escapeHtml(t.concepto)}</span>
+        <div class="fare-price">${isFree ? 'Gratis' : escapeHtml(t.precio)}</div>
+        ${t.nota ? `<span class="fare-note">${escapeHtml(t.nota)}</span>` : `<span class="fare-note">Tarifa única</span>`}
+      </div>
+    `;
+  }).join('');
+
+  const lugaresHtml = (emision?.lugares || []).map(l => {
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lon}`;
+    return `
+      <div class="boleto-place-row">
+        <div>
+          <div class="boleto-place-name">${escapeHtml(l.nombre)}</div>
+          <div class="boleto-place-addr">📍 ${escapeHtml(l.direccion)}</div>
+        </div>
+        <a href="${mapUrl}" target="_blank" rel="noopener" class="btn-stop-mini btn-stop-walk">🗺️ Mapa</a>
+      </div>
+    `;
+  }).join('');
+
+  const recargaHtml = (recarga || []).map(r => `<span class="recarga-pill">💳 ${escapeHtml(r)}</span>`).join('');
+
+  const faqsHtml = (faqs || []).length > 0
+    ? `
+      <div class="card boleto-card">
+        <h3 class="transporte-section-title">Preguntas frecuentes</h3>
+        ${faqs.map(f => `
+          <div class="faq-item">
+            <div class="faq-q">❓ ${escapeHtml(f.pregunta)}</div>
+            <p class="faq-a">${escapeHtml(f.respuesta)}</p>
+          </div>
+        `).join('')}
+      </div>
+    `
+    : '';
+
+  container.innerHTML = `
+    <div class="card boleto-card">
+      <div class="boleto-head">
+        <h3 class="transporte-section-title">Valor del boleto</h3>
+        <span class="coche-pill coche-pill-neutral">${escapeHtml(empresa || 'Expreso Colonia')}</span>
+      </div>
+      <p class="boleto-intro">${escapeHtml(resumen || '')}</p>
+      <div class="fares-grid">${tarifasHtml}</div>
+    </div>
+
+    <div class="card boleto-card">
+      <h3 class="transporte-section-title">Dónde sacar la tarjeta</h3>
+      <p class="boleto-hours">🕒 ${escapeHtml(emision?.horarios || '')}</p>
+      <div class="boleto-places-list">${lugaresHtml}</div>
+      ${emision?.notaDescuento ? `<p class="boleto-tip">ℹ️ ${escapeHtml(emision.notaDescuento)}</p>` : ''}
+    </div>
+
+    <div class="card boleto-card">
+      <h3 class="transporte-section-title">Puntos de recarga en Junín de los Andes</h3>
+      <div class="recarga-pills">${recargaHtml}</div>
+    </div>
+
+    ${faqsHtml}
+  `;
+}
+
+function loadLeafletAssets() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletLoadPromise) return leafletLoadPromise;
+
+  leafletLoadPromise = new Promise((resolve, reject) => {
+    if (!document.getElementById('leaflet-css')) {
+      const link = document.createElement('link');
+      link.id = 'leaflet-css';
+      link.rel = 'stylesheet';
+      link.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+    script.async = true;
+    script.onload = () => resolve(window.L);
+    script.onerror = () => reject(new Error('No se pudo cargar el mapa interactivo'));
+    document.head.appendChild(script);
+  });
+
+  return leafletLoadPromise;
+}
+
+function buildStopPopupHtml(parada) {
+  const estimates = estimateStopDepartures(transporteData, parada, { mode: 'auto', limit: 3 });
+  const walkUrl = `https://www.google.com/maps/dir/?api=1&destination=${parada.lat},${parada.lon}&travelmode=walking`;
+
+  const timesHtml = estimates.length > 0
+    ? `
+      <div class="map-popup-times">
+        <div class="map-popup-times-label">Próximos pasos${estimates[0].aproximado ? ' (aprox.)' : ''}:</div>
+        ${estimates.map(e => `
+          <div class="map-popup-time-row">
+            <strong>${e.aproximado ? '~' : ''}${escapeHtml(e.horaSalida)}</strong>
+            <span>${escapeHtml(e.countdown)} · hacia ${escapeHtml(e.destinoNombre)}</span>
+          </div>
+        `).join('')}
+      </div>
+    `
+    : `<div class="map-popup-times-label">Consultá los horarios generales en la pestaña Horarios.</div>`;
+
+  return `
+    <div class="map-stop-popup">
+      <div class="map-popup-sector">${escapeHtml(parada.sectorNombre)}</div>
+      <div class="map-popup-title">${escapeHtml(parada.nombre)}</div>
+      ${parada.referencia ? `<div class="map-popup-ref">${escapeHtml(parada.referencia)}</div>` : ''}
+      ${timesHtml}
+      <a href="${walkUrl}" target="_blank" rel="noopener" class="map-popup-walk-btn">🚶 Cómo llegar caminando</a>
+    </div>
+  `;
+}
+
+async function ensureTransporteMap() {
+  const mapEl = document.getElementById('transporte-map');
+  if (!mapEl || !transporteData) return null;
+  if (transporteMap) return transporteMap;
+
+  try {
+    const L = await loadLeafletAssets();
+    transporteMap = L.map(mapEl, { zoomControl: true }).setView([-39.9505, -71.0735], 13);
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(transporteMap);
+
+    // Dibujar recorridos GeoJSON
+    let geoLayer = null;
+    if (transporteData.recorridos && Array.isArray(transporteData.recorridos.features)) {
+      const routeStyles = {
+        linea: { color: '#0F4C81', weight: 4.5, opacity: 0.9 },
+        'acceso-terminal': { color: '#0284C7', weight: 3.5, opacity: 0.85, dashArray: '6 5' },
+        'san-cabao': { color: '#7C3AED', weight: 3.8, opacity: 0.85 },
+        'acceso-girsu': { color: '#D97706', weight: 3.5, opacity: 0.85, dashArray: '6 5' }
+      };
+
+      geoLayer = L.geoJSON(transporteData.recorridos, {
+        style: (feature) => routeStyles[feature?.properties?.id] || { color: '#0F4C81', weight: 4 }
+      }).addTo(transporteMap);
+
+      const bounds = geoLayer.getBounds();
+      if (bounds && bounds.isValid()) {
+        transporteMap.fitBounds(bounds, { padding: [24, 24] });
+      }
+    }
+
+    // Dibujar marcadores de las 51 paradas
+    transporteMapMarkers.clear();
+    (transporteData.paradas || []).forEach(p => {
+      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) return;
+      const isCabecera = Boolean(p.cabecera);
+      const marker = L.circleMarker([p.lat, p.lon], {
+        radius: isCabecera ? 8 : 5.5,
+        fillColor: isCabecera ? '#0F4C81' : '#FFFFFF',
+        color: p.extension ? '#7C3AED' : '#0F4C81',
+        weight: isCabecera ? 3 : 2.2,
+        opacity: 1,
+        fillOpacity: 1
+      }).addTo(transporteMap);
+
+      marker.bindPopup(() => buildStopPopupHtml(p), {
+        maxWidth: 260,
+        autoPanPaddingTopLeft: [18, 28],
+        autoPanPaddingBottomRight: [18, 18]
+      });
+      transporteMapMarkers.set(p.id, { marker, parada: p });
+    });
+
+    // Tocar cualquier punto del mapa busca la parada más cercana a ese lugar
+    transporteMap.on('click', (e) => {
+      const nearest = findNearestStop(transporteData.paradas, e.latlng.lat, e.latlng.lng);
+      if (nearest) {
+        applyNearestStopResult({ ...nearest, userLat: e.latlng.lat, userLon: e.latlng.lng }, true);
+      }
+    });
+
+    if (transporteNearest) {
+      drawUserNearestOnMap(transporteNearest);
+    }
+
+    return transporteMap;
+  } catch (err) {
+    console.warn('[TransporteMap] Error inicializando Leaflet:', err.message);
+    mapEl.innerHTML = `<p style="padding:16px;font-size:13px;color:var(--color-text-muted);">No se pudo cargar el mapa en este momento. Podés consultar las paradas en la lista de abajo.</p>`;
+    return null;
+  }
+}
+
+function drawUserNearestOnMap(nearest) {
+  if (!transporteMap || !window.L || !nearest) return;
+  const L = window.L;
+
+  if (transporteUserLayer) {
+    transporteMap.removeLayer(transporteUserLayer);
+  }
+
+  const group = L.layerGroup();
+  const userPos = [nearest.userLat, nearest.userLon];
+  const stopPos = [nearest.parada.lat, nearest.parada.lon];
+
+  L.circleMarker(userPos, {
+    radius: 7,
+    fillColor: '#16A34A',
+    color: '#FFFFFF',
+    weight: 2.5,
+    fillOpacity: 1
+  }).bindTooltip('Tu ubicación', { direction: 'top' }).addTo(group);
+
+  L.polyline([userPos, stopPos], {
+    color: '#16A34A',
+    weight: 3,
+    dashArray: '6 6',
+    opacity: 0.9
+  }).addTo(group);
+
+  group.addTo(transporteMap);
+  transporteUserLayer = group;
+
+  const bounds = L.latLngBounds([userPos, stopPos]).pad(0.35);
+  transporteMap.fitBounds(bounds, { maxZoom: 16 });
+
+  const entry = transporteMapMarkers.get(nearest.parada.id);
+  if (entry) {
+    entry.marker.openPopup();
+  }
+}
+
+function applyNearestStopResult(nearest, focusMap = false) {
+  transporteNearest = nearest;
+  const box = document.getElementById('transporte-nearest-result');
+  if (box && nearest) {
+    const p = nearest.parada;
+    const distLabel = nearest.distanceMeters >= 1000
+      ? `${(nearest.distanceMeters / 1000).toFixed(1)} km`
+      : `${nearest.distanceMeters} m`;
+    const walkUrl = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}&travelmode=walking`;
+    const est = estimateStopDepartures(transporteData, p, { mode: 'auto', limit: 2 });
+    const estHtml = est.length > 0
+      ? `<div class="nearest-est-line">🚌 Próximo${est[0].aproximado ? ' aprox.' : ''}: <strong>${escapeHtml(est[0].horaSalida)} hs</strong> (${escapeHtml(est[0].countdown)}) hacia ${escapeHtml(est[0].destinoNombre)}</div>`
+      : '';
+
+    box.style.display = 'block';
+    box.innerHTML = `
+      <div class="nearest-stop-card">
+        <div class="nearest-stop-top">
+          <div>
+            <span class="nearest-kicker">📍 Parada más cercana · a ${escapeHtml(distLabel)} (~${nearest.walkMinutes} min a pie)</span>
+            <div class="nearest-stop-name">${escapeHtml(p.nombre)}</div>
+            ${p.referencia ? `<div class="nearest-stop-ref">${escapeHtml(p.referencia)} · ${escapeHtml(p.sectorNombre)}</div>` : ''}
+            ${estHtml}
+          </div>
+        </div>
+        <div class="nearest-stop-actions">
+          <a href="${walkUrl}" target="_blank" rel="noopener" class="btn-action btn-action-maps">🚶 Cómo llegar</a>
+          <button type="button" class="btn-action btn-action-call" onclick="window.focusTransporteStop('${escapeHtml(p.id)}')">🗺️ Ver en mapa</button>
+        </div>
+      </div>
+    `;
+  }
+
+  if (focusMap && transporteMap) {
+    drawUserNearestOnMap(nearest);
+  }
+}
+
+function handleFindNearestStop(openMapAfter = false) {
+  if (!transporteData?.paradas?.length) return;
+  const box = document.getElementById('transporte-nearest-result');
+
+  if (!navigator.geolocation) {
+    if (box) {
+      box.style.display = 'block';
+      box.innerHTML = `<div class="nearest-stop-error">Tu navegador no soporta ubicación GPS. Podés tocar cualquier lugar del mapa para encontrar la parada más cercana.</div>`;
+    }
+    return;
+  }
+
+  if (box) {
+    box.style.display = 'block';
+    box.innerHTML = `<div class="nearest-stop-loading">📡 Buscando tu parada más cercana...</div>`;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      const nearest = findNearestStop(transporteData.paradas, latitude, longitude);
+      if (!nearest) return;
+      const result = { ...nearest, userLat: latitude, userLon: longitude };
+      applyNearestStopResult(result, openMapAfter);
+      if (openMapAfter) {
+        setTransporteSubtab('mapa');
+        ensureTransporteMap().then(() => drawUserNearestOnMap(result));
+      }
+    },
+    () => {
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = `<div class="nearest-stop-error">No pudimos acceder a tu ubicación. Activá el GPS o abrí <strong>Mapa y Paradas</strong> y tocá tu ubicación en el mapa.</div>`;
+      }
+    },
+    { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+  );
+}
+
 // --- Métodos accesibles desde onclick del HTML ---
+window.goToTab = (tabId) => {
+  switchTab(tabId);
+};
+
+window.focusTransporteStop = async (stopId) => {
+  if (currentTab !== 'transporte') {
+    switchTab('transporte');
+  }
+  setTransporteSubtab('mapa');
+  const map = await ensureTransporteMap();
+  if (!map) return;
+
+  setTimeout(() => {
+    map.invalidateSize();
+    const entry = transporteMapMarkers.get(stopId);
+    if (entry) {
+      map.setView([entry.parada.lat, entry.parada.lon], 16, { animate: false });
+      entry.marker.openPopup();
+    }
+    const mapEl = document.getElementById('transporte-map');
+    if (mapEl) {
+      mapEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, 150);
+};
+
 window.playRadio = (radioId) => {
   const radio = allRadios.find(r => r.id === radioId);
   if (radio) {

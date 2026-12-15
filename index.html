@@ -95,6 +95,9 @@
           </div>
         </div>
 
+        <!-- Acceso rápido a Colectivo Urbano -->
+        <div id="inicio-colectivo-shortcut" style="margin-top:16px;"></div>
+
         <!-- Radios Favoritas (solo visible si el vecino guardó alguna) -->
         <div id="inicio-fav-radios-section" style="display:none; margin-top:20px;">
           <div style="margin: 0 0 10px 0; display:flex; justify-content:space-between; align-items:center;">
@@ -121,11 +124,14 @@
         </div>
       </section>
 
-      <!-- ================= PESTAÑA 3: FARMACIAS ================= -->
+      <!-- ================= VISTA: TODAS LAS FARMACIAS (acceso desde tarjeta Inicio) ================= -->
       <section id="view-farmacias" class="view-section">
-        <div class="view-header">
-          <h2 class="view-title">Farmacias de Turno 💊</h2>
-          <p class="view-desc">Atención continua de 08:30 AM a 08:30 AM del día siguiente.</p>
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Farmacias de Turno 💊</h2>
+            <p class="view-desc">Atención continua de 08:30 AM a 08:30 AM del día siguiente.</p>
+          </div>
+          <button type="button" class="btn-back-inicio" onclick="window.goToTab('inicio')">← Volver a Inicio</button>
         </div>
 
         <!-- Farmacia de Turno en Vivo -->
@@ -140,6 +146,124 @@
         <div id="todas-farmacias-list" class="cards-grid-3">
           <div class="skeleton-box" style="height:70px;"></div>
           <div class="skeleton-box" style="height:70px;"></div>
+        </div>
+      </section>
+
+      <!-- ================= PESTAÑA: COLECTIVO URBANO ================= -->
+      <section id="view-transporte" class="view-section">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Colectivo Urbano 🚌</h2>
+            <p class="view-desc">Próximas salidas, horarios, recorrido y paradas de Junín de los Andes.</p>
+          </div>
+          <span id="transporte-status-pill" class="view-count-pill"></span>
+        </div>
+
+        <!-- Banner de desvíos / alertas de servicio (solo si aplica) -->
+        <div id="transporte-estado-banner"></div>
+
+        <!-- Tarjeta principal: ¿Cuándo pasa el próximo? -->
+        <div class="card transporte-hero-card">
+          <div class="transporte-hero-top">
+            <div>
+              <span class="transporte-kicker">Tiempo real · Hora local</span>
+              <h3 class="transporte-hero-title">¿Cuándo pasa el próximo?</h3>
+            </div>
+            <button type="button" id="btn-parada-cercana" class="btn-gps-parada">
+              📍 Mi parada más cercana
+            </button>
+          </div>
+
+          <!-- Resultado de parada más cercana por GPS -->
+          <div id="transporte-nearest-result" style="display:none;"></div>
+
+          <!-- Selector simple de cabecera -->
+          <div class="transporte-origin-label">¿Desde dónde salís?</div>
+          <div id="transporte-origin-tabs" class="transporte-origin-grid" role="tablist" aria-label="Elegir punto de salida">
+            <button type="button" class="origin-pill active" data-origin="terminal">Terminal</button>
+            <button type="button" class="origin-pill" data-origin="nehuen-che">Nehuén Che</button>
+            <button type="button" class="origin-pill" data-origin="barrio-militar">Barrio Militar</button>
+            <button type="button" class="origin-pill" data-origin="san-cabao">San Cabao</button>
+          </div>
+
+          <!-- Opción desplegable para consultar otro día u hora -->
+          <div class="transporte-custom-time-row">
+            <button type="button" id="btn-toggle-custom-time" class="btn-link-subtle">
+              🕒 Consultar otro día u hora
+            </button>
+            <span id="transporte-active-context" class="transporte-context-badge"></span>
+          </div>
+
+          <div id="transporte-custom-time-panel" class="transporte-custom-panel" style="display:none;">
+            <div class="transporte-custom-field">
+              <label for="transporte-day-select">Día</label>
+              <select id="transporte-day-select">
+                <option value="auto">Hoy (automático)</option>
+                <option value="habiles">Lunes a viernes</option>
+                <option value="finde">Sáb, Dom y Feriados</option>
+              </select>
+            </div>
+            <div class="transporte-custom-field">
+              <label for="transporte-time-input">Hora</label>
+              <input type="time" id="transporte-time-input">
+            </div>
+            <button type="button" id="btn-reset-now" class="btn-reset-now">Volver a ahora</button>
+          </div>
+
+          <!-- Lista de próximas 3 salidas -->
+          <div id="transporte-next-list" class="transporte-next-list">
+            <div class="skeleton-box" style="height:74px;"></div>
+            <div class="skeleton-box" style="height:74px;"></div>
+          </div>
+        </div>
+
+        <!-- Sub-navegación interna: Horarios / Mapa y Paradas / Boleto y Recarga -->
+        <div class="transporte-subtabs" role="tablist" aria-label="Secciones de Colectivo Urbano">
+          <button type="button" class="transporte-subtab active" data-subtab="horarios">🕒 Horarios</button>
+          <button type="button" class="transporte-subtab" data-subtab="mapa">🗺️ Mapa y Paradas</button>
+          <button type="button" class="transporte-subtab" data-subtab="boleto">🎫 Boleto y Recarga</button>
+        </div>
+
+        <!-- SUB-VISTA 1: HORARIOS -->
+        <div id="transporte-panel-horarios" class="transporte-subpanel active">
+          <div class="transporte-schedule-controls">
+            <div class="schedule-day-switch">
+              <button type="button" class="day-switch-btn active" data-schedule-day="habiles">Lunes a viernes</button>
+              <button type="button" class="day-switch-btn" data-schedule-day="finde">Sáb, Dom y Feriados</button>
+            </div>
+            <div id="transporte-franja-bar" class="rubros-bar" style="margin-bottom:0;"></div>
+          </div>
+          <div id="transporte-horarios-list" class="transporte-horarios-list">
+            <div class="skeleton-box" style="height:80px;"></div>
+          </div>
+        </div>
+
+        <!-- SUB-VISTA 2: MAPA Y PARADAS -->
+        <div id="transporte-panel-mapa" class="transporte-subpanel">
+          <div class="card transporte-map-card">
+            <div class="transporte-map-head">
+              <div>
+                <h3 class="transporte-section-title">Recorrido y Paradas</h3>
+                <p class="transporte-section-sub">Tocá cualquier parada para ver el horario aproximado o abrir indicaciones a pie.</p>
+              </div>
+              <button type="button" id="btn-map-gps" class="btn-map-gps">📍 Ubicarme</button>
+            </div>
+            <div id="transporte-map" class="transporte-map-canvas" aria-label="Mapa del recorrido del colectivo urbano"></div>
+            <div class="transporte-map-legend">
+              <span><i class="legend-line" style="background:#0F4C81;"></i> Línea principal</span>
+              <span><i class="legend-line" style="background:#7C3AED;"></i> Extensión San Cabao</span>
+              <span><i class="legend-line" style="background:#D97706;"></i> Acceso Planta GIRSU</span>
+              <span><i class="legend-dot"></i> Cabeceras</span>
+            </div>
+          </div>
+
+          <input type="text" id="search-paradas" class="search-bar" placeholder="🔍 Buscar parada, calle o barrio (ej. Hospital, Centro, Sarmiento)..." autocomplete="off">
+          <div id="transporte-paradas-list" class="transporte-paradas-list"></div>
+        </div>
+
+        <!-- SUB-VISTA 3: BOLETO Y RECARGA -->
+        <div id="transporte-panel-boleto" class="transporte-subpanel">
+          <div id="transporte-boleto-content"></div>
         </div>
       </section>
 
@@ -241,9 +365,9 @@
         <span>Radios</span>
       </button>
 
-      <button class="nav-tab" data-target="farmacias">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line></svg>
-        <span>Farmacias</span>
+      <button class="nav-tab" data-target="transporte">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"></path><path d="M15 6v6"></path><path d="M2 12h19.6"></path><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"></path><circle cx="7" cy="18" r="2"></circle><path d="M9 18h5"></path><circle cx="16" cy="18" r="2"></circle></svg>
+        <span>Colectivo</span>
       </button>
 
       <button class="nav-tab" data-target="donde-comer">

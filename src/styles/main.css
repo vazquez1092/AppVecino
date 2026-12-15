@@ -598,7 +598,9 @@ body {
 
 .nav-tab {
   flex: 1;
+  min-width: 0;
   height: 100%;
+  padding: 0 2px;
   background: none;
   border: none;
   display: flex;
@@ -1092,10 +1094,11 @@ body {
 
   .bottom-nav {
     display: flex;
+    justify-content: space-between;
     max-width: 1152px;
     height: 68px;
-    padding: 8px 14px;
-    gap: 6px;
+    padding: 8px 12px;
+    gap: 4px;
     border-radius: var(--radius-md) var(--radius-md) 0 0;
     border-left: 1px solid var(--color-border);
     border-right: 1px solid var(--color-border);
@@ -1103,11 +1106,13 @@ body {
   }
 
   .bottom-nav .nav-tab {
+    flex: 1 1 auto;
+    min-width: 0;
     flex-direction: row;
     height: 46px;
     gap: 6px;
     border-radius: var(--radius-full);
-    padding: 0 12px;
+    padding: 0 10px;
   }
 
   .bottom-nav .nav-tab svg {
@@ -1216,8 +1221,14 @@ body {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 10px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 6px;
   margin-bottom: 14px;
+}
+
+.rubros-bar::-webkit-scrollbar {
+  display: none;
 }
 
 .rubro-chip {
@@ -1337,6 +1348,1126 @@ body {
   padding: 6px 8px;
   font-size: 12px;
 }
+
+/* ==========================================================================
+   COLECTIVO URBANO (TRANSPORTE)
+   ========================================================================== */
+
+.aviso-action-btn {
+  border: none;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.aviso-action-btn:hover {
+  background: #DBEAFE;
+}
+
+/* Acceso rápido compacto en Inicio */
+.inicio-colectivo-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-left: 4px solid var(--color-primary);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.inicio-colectivo-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(15, 76, 129, 0.1);
+}
+
+.inicio-colectivo-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.inicio-colectivo-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--color-primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.inicio-colectivo-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inicio-colectivo-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.inicio-colectivo-alert-pill {
+  font-size: 10px;
+  font-weight: 800;
+  color: #B45309;
+  background: var(--color-warning-bg);
+  border: 1px solid #FDE68A;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+.inicio-colectivo-desc {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.inicio-colectivo-cta {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .inicio-colectivo-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .inicio-colectivo-cta {
+    align-self: flex-end;
+  }
+}
+
+/* Banner de desvío / alerta */
+.transporte-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.transporte-alert-banner.is-warning {
+  background: #FFFBEB;
+  border: 1px solid #FCD34D;
+  border-left: 4px solid #D97706;
+}
+
+.transporte-alert-banner.is-danger {
+  background: #FEF2F2;
+  border: 1px solid #FCA5A5;
+  border-left: 4px solid #DC2626;
+}
+
+.transporte-alert-icon {
+  font-size: 20px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+
+.transporte-alert-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.transporte-alert-msg {
+  font-size: 13px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+/* Hero Card: ¿Cuándo pasa el próximo? */
+.transporte-hero-card {
+  border-top: 4px solid var(--color-primary);
+  margin-bottom: 16px;
+}
+
+.transporte-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.transporte-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--color-primary);
+}
+
+.transporte-hero-title {
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  margin-top: 2px;
+}
+
+.btn-gps-parada,
+.btn-map-gps {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #BFDBFE;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  border-radius: var(--radius-full);
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.btn-gps-parada:hover,
+.btn-map-gps:hover {
+  background: #DBEAFE;
+}
+
+/* Resultado GPS Parada más cercana */
+.nearest-stop-card {
+  background: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  border-left: 4px solid #16A34A;
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.nearest-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  color: #15803D;
+  text-transform: uppercase;
+}
+
+.nearest-stop-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  margin-top: 2px;
+}
+
+.nearest-stop-ref {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+
+.nearest-est-line {
+  font-size: 13px;
+  color: #1E293B;
+  margin-top: 6px;
+}
+
+.nearest-stop-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.nearest-stop-actions .btn-action {
+  flex: 1;
+  min-height: 38px;
+  flex-direction: row;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.nearest-stop-loading,
+.nearest-stop-error {
+  font-size: 12.5px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  margin-bottom: 12px;
+  background: #F8FAFC;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+/* Selector de cabecera */
+.transporte-origin-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  margin-bottom: 8px;
+}
+
+.transporte-origin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+@media (min-width: 600px) {
+  .transporte-origin-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.origin-pill {
+  border: 1.5px solid var(--color-border);
+  background: #F8FAFC;
+  color: var(--color-text-main);
+  border-radius: var(--radius-sm);
+  padding: 10px 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.origin-pill:hover {
+  border-color: var(--color-primary);
+}
+
+.origin-pill.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(15, 76, 129, 0.22);
+}
+
+.transporte-custom-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.btn-link-subtle {
+  background: none;
+  border: none;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 4px 0;
+}
+
+.transporte-context-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  background: #F1F5F9;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.transporte-custom-panel {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #F8FAFC;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.transporte-custom-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 130px;
+}
+
+.transporte-custom-field label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.transporte-custom-field select,
+.transporte-custom-field input {
+  height: 38px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  font-size: 13.5px;
+  background: #FFFFFF;
+  color: var(--color-text-main);
+}
+
+.btn-reset-now {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: #FFFFFF;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Lista de próximas salidas */
+.transporte-next-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.transporte-tomorrow-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #475569;
+  background: #F1F5F9;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.transporte-empty-box {
+  background: #F8FAFC;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.transporte-empty-box strong {
+  display: block;
+  color: var(--color-text-main);
+  margin-bottom: 4px;
+}
+
+.next-bus-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: #FFFFFF;
+}
+
+.next-bus-item.is-primary {
+  background: #F0F9FF;
+  border-color: #BAE6FD;
+}
+
+.next-bus-time-col {
+  min-width: 82px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.next-bus-hour {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-text-main);
+  line-height: 1.1;
+}
+
+.next-bus-countdown {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+
+.next-bus-countdown.is-now {
+  background: #DCFCE7;
+  color: #166534;
+}
+
+.next-bus-info-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.next-bus-dest {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.next-bus-via {
+  font-weight: 600;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.next-bus-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.next-bus-wait {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #B45309;
+}
+
+.next-bus-trail {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 6px;
+  line-height: 1.4;
+}
+
+/* Pills de Coche */
+.coche-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.coche-pill-a {
+  background: #DBEAFE;
+  color: #1E40AF;
+}
+
+.coche-pill-b {
+  background: #CCFBF1;
+  color: #115E59;
+}
+
+.coche-pill-refuerzo {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.coche-pill-sancabao {
+  background: #EDE9FE;
+  color: #6D28D9;
+}
+
+.coche-pill-girsu {
+  background: #FFEDD5;
+  color: #C2410C;
+}
+
+.coche-pill-neutral {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+/* Sub-tabs internos de Colectivo */
+.transporte-subtabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.transporte-subtab {
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  border-radius: var(--radius-md);
+  padding: 10px 8px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.transporte-subtab.active {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #FFFFFF;
+}
+
+.transporte-subpanel {
+  display: none;
+}
+
+.transporte-subpanel.active {
+  display: block;
+}
+
+/* Horarios */
+.transporte-schedule-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.schedule-day-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.day-switch-btn {
+  border: 1.5px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.day-switch-btn.active {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.transporte-horarios-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trip-card {
+  padding: 13px 15px;
+  margin-bottom: 0;
+}
+
+.trip-card.is-next-trip {
+  border-color: var(--color-primary);
+  border-left: 4px solid var(--color-primary);
+  background: #F8FBFF;
+}
+
+.trip-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.trip-time-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.trip-next-badge {
+  font-size: 10px;
+  font-weight: 800;
+  background: #DCFCE7;
+  color: #166534;
+  padding: 2px 7px;
+  border-radius: var(--radius-full);
+}
+
+.trip-badges {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.trip-steps-chain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.trip-step-pill {
+  font-size: 12px;
+  color: var(--color-text-main);
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+
+.trip-step-pill.is-sancabao {
+  background: #F5F3FF;
+  border-color: #DDD6FE;
+  color: #5B21B6;
+}
+
+.trip-step-pill.is-girsu {
+  background: #FFF7ED;
+  border-color: #FED7AA;
+  color: #9A3412;
+}
+
+.trip-step-arrow {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.trip-step-arrow small {
+  font-size: 10px;
+  font-weight: 600;
+}
+
+/* Mapa y Paradas */
+.transporte-map-card {
+  margin-bottom: 14px;
+}
+
+.transporte-map-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.transporte-section-title {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.transporte-section-sub {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.transporte-map-canvas {
+  width: 100%;
+  height: 360px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: #E2E8F0;
+  z-index: 1;
+}
+
+.transporte-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.transporte-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-line {
+  display: inline-block;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #0F4C81;
+}
+
+/* Popups de Leaflet */
+.map-stop-popup {
+  font-family: inherit;
+  min-width: 190px;
+}
+
+.map-popup-sector {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #0F4C81;
+}
+
+.map-popup-title {
+  font-size: 14px;
+  font-weight: 800;
+  color: #0F172A;
+  margin-top: 2px;
+}
+
+.map-popup-ref {
+  font-size: 12px;
+  color: #64748B;
+  margin-bottom: 8px;
+}
+
+.map-popup-times {
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+}
+
+.map-popup-times-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+.map-popup-time-row {
+  display: flex;
+  gap: 6px;
+  font-size: 12px;
+  color: #1E293B;
+  line-height: 1.4;
+}
+
+.map-popup-walk-btn {
+  display: block;
+  text-align: center;
+  background: #0F4C81;
+  color: #FFFFFF !important;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+/* Lista de Paradas por sector */
+.transporte-paradas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sector-accordion {
+  padding: 0;
+  margin-bottom: 0;
+  overflow: hidden;
+}
+
+.sector-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 15px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 800;
+  font-size: 14.5px;
+  color: var(--color-text-main);
+}
+
+.sector-summary::-webkit-details-marker {
+  display: none;
+}
+
+.sector-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+}
+
+.sector-stops-list {
+  border-top: 1px solid var(--color-border);
+  padding: 4px 12px 10px;
+}
+
+.stop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 4px;
+  border-bottom: 1px solid #F1F5F9;
+}
+
+.stop-row:last-child {
+  border-bottom: none;
+}
+
+.stop-row-info {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.stop-row-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stop-cabecera-dot {
+  color: var(--color-primary);
+  font-size: 12px;
+}
+
+.stop-row-ref {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.stop-row-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-stop-mini {
+  border: 1px solid var(--color-border);
+  background: #F8FAFC;
+  color: var(--color-text-main);
+  border-radius: var(--radius-sm);
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-stop-walk {
+  background: var(--color-primary-light);
+  border-color: #BFDBFE;
+  color: var(--color-primary);
+}
+
+/* Boleto y Recarga */
+.boleto-card {
+  margin-bottom: 14px;
+}
+
+.boleto-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.boleto-intro {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-bottom: 12px;
+  line-height: 1.45;
+}
+
+.fares-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+  .fares-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.fare-box {
+  background: #F8FAFC;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  text-align: center;
+}
+
+.fare-box.is-free {
+  background: #F0FDF4;
+  border-color: #BBF7D0;
+}
+
+.fare-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+}
+
+.fare-price {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--color-primary);
+  margin: 4px 0;
+}
+
+.fare-box.is-free .fare-price {
+  color: #15803D;
+}
+
+.fare-note {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  display: block;
+}
+
+.boleto-hours {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-main);
+  margin: 8px 0 10px;
+}
+
+.boleto-places-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.boleto-place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #F8FAFC;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.boleto-place-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--color-text-main);
+}
+
+.boleto-place-addr {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.boleto-tip {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  margin-top: 10px;
+  line-height: 1.4;
+}
+
+.recarga-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.recarga-pill {
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  padding: 7px 12px;
+  border-radius: var(--radius-full);
+}
+
+.faq-item {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #F1F5F9;
+}
+
+.faq-item:first-of-type {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.faq-q {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--color-text-main);
+}
+
+.faq-a {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+  line-height: 1.45;
+}
+
+/* Tarjeta Farmacia de Turno clickeable en Inicio -> vista Todas las Farmacias */
+.card-turno-clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card-turno-clickable:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(15, 76, 129, 0.12);
+}
+
+.turno-more-footer {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--color-primary);
+}
+
+.btn-back-inicio {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border-radius: var(--radius-full);
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-back-inicio:hover {
+  background: var(--color-primary-light);
+  border-color: #BFDBFE;
+}
+
+
 
 
 
