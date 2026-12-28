@@ -21,6 +21,13 @@
   ],
   "shortcuts": [
     {
+      "name": "Reportar Incidencia",
+      "short_name": "Incidencias",
+      "description": "Enviar un reporte anónimo con foto y ubicación",
+      "url": "./index.html?tab=incidencias",
+      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
+    },
+    {
       "name": "Pantalla rápida de Colectivos",
       "short_name": "Pantalla rápida",
       "description": "Ver contadores en vivo ida y vuelta a 1 toque",
@@ -35,17 +42,10 @@
       "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
     },
     {
-      "name": "Farmacia de Turno",
-      "short_name": "Farmacias",
-      "description": "Ver la farmacia de turno y todas las farmacias",
-      "url": "./index.html?tab=farmacias",
-      "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
-    },
-    {
-      "name": "Teléfonos de Emergencia",
-      "short_name": "Emergencias",
-      "description": "Policía 101, Bomberos 100 y Hospital 107",
-      "url": "./index.html?tab=telefonos",
+      "name": "Servicios Junín",
+      "short_name": "Servicios",
+      "description": "¿Dónde comer?, Estadía y Guía de Teléfonos",
+      "url": "./index.html?tab=servicios",
       "icons": [{ "src": "icons/icon-192.svg", "sizes": "192x192", "type": "image/svg+xml" }]
     }
   ]

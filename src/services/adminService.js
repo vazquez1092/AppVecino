@@ -341,3 +341,46 @@ export const adminFrontera = {
     }
   }
 };
+
+// ─── INCIDENCIAS CIUDADANAS ──────────────────────────────────────────────────
+
+export const adminIncidencias = {
+  async getAll() {
+    try {
+      const { data, error } = await supabase
+        .from('incidencias')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return { data: data || [], error: null };
+    } catch (err) {
+      return { data: [], error: err.message };
+    }
+  },
+
+  async updateEstado(id, estado) {
+    try {
+      const { data, error } = await supabase
+        .from('incidencias')
+        .update({ estado })
+        .eq('id', id)
+        .select()
+        .single();
+      if (error) throw error;
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  },
+
+  async delete(id) {
+    try {
+      const { error } = await supabase.from('incidencias').delete().eq('id', id);
+      if (error) throw error;
+      return { error: null };
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+};

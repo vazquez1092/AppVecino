@@ -19,6 +19,7 @@ import {
   getLiveBusTickerData
 } from './services/transporteService.js';
 import { busNotificationService } from './services/busNotificationService.js';
+import { incidenciasService, compressImageFile, INCIDENCIA_CATEGORIAS } from './services/incidenciasService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -61,10 +62,18 @@ let wakeLockSentinel = null;
 let pendingQuickModeFromUrl = false;
 let latestNextDeparturesMap = new Map();
 
+// Estado del formulario de Incidencias Anónimas
+let incSelectedCategoria = INCIDENCIA_CATEGORIAS[0].id;
+let incPhotoDataUrl = null;
+let incPhotoMeta = '';
+let incGpsCoords = null; // { lat, lon }
+let incSubmitting = false;
+
 // --- Inicialización de la Aplicación ---
 document.addEventListener('DOMContentLoaded', () => {
   initDateAndNetwork();
   initNavigation();
+  initIncidencias();
   initUrlIntent();
   initAudioPlayerSubscriber();
   loadAllData();
@@ -137,13 +146,25 @@ function initNavigation() {
   });
 }
 
+function getParentNavTarget(tabId) {
+  if (tabId === 'donde-comer' || tabId === 'estadia' || tabId === 'telefonos') {
+    return 'servicios';
+  }
+  if (tabId === 'farmacias') {
+    return 'inicio';
+  }
+  return tabId;
+}
+
 function switchTab(tabId) {
   currentTab = tabId;
+  const activeNavTarget = getParentNavTarget(tabId);
 
-  // Actualizar botones inferiores y centrar el activo en móviles con scroll horizontal
+  // Resaltar el botón activo (azul encabezado con ícono y texto en blanco)
   document.querySelectorAll('.nav-tab').forEach(t => {
-    const isActive = t.dataset.target === tabId;
+    const isActive = t.dataset.target === activeNavTarget;
     t.classList.toggle('active', isActive);
+    t.setAttribute('aria-current', isActive ? 'page' : 'false');
     if (isActive && typeof t.scrollIntoView === 'function') {
       t.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
@@ -700,7 +721,7 @@ function renderInicioEmergencias(telefonos = []) {
         `).join('')}
       </div>
       <div class="emergencias-footer">
-        <button type="button" class="emergencias-more-btn" onclick="document.querySelector('[data-target=telefonos]').click()">
+        <button type="button" class="emergencias-more-btn" onclick="window.goToTab('telefonos')">
           Ver guía completa y más teléfonos →
         </button>
       </div>
@@ -715,6 +736,11 @@ async function loadTelefonos() {
 
   const { data: telefonos } = await telefonosService.getTelefonos();
   allTelefonos = telefonos || [];
+
+  const hubTelEl = document.getElementById('hub-telefonos-count');
+  if (hubTelEl && allTelefonos.length > 0) {
+    hubTelEl.textContent = `${allTelefonos.length} números`;
+  }
 
   // Tarjeta rápida en Inicio (Policía, Bomberos y Hospital)
   renderInicioEmergencias(allTelefonos);
@@ -765,8 +791,11 @@ async function loadDondeComer() {
   allDondeComer = data?.locales || [];
   dondeComerRubros = data?.rubros || [];
 
-  if (countEl && allDondeComer.length > 0) {
-    countEl.textContent = `${allDondeComer.length} locales`;
+  if (allDondeComer.length > 0) {
+    const label = `${allDondeComer.length} locales`;
+    if (countEl) countEl.textContent = label;
+    const hubComerEl = document.getElementById('hub-comer-count');
+    if (hubComerEl) hubComerEl.textContent = label;
   }
 
   if (allDondeComer.length === 0 && container) {
@@ -889,8 +918,11 @@ async function loadEstadia() {
   allEstadia = data?.alojamientos || [];
   estadiaRubros = data?.rubros || [];
 
-  if (countEl && allEstadia.length > 0) {
-    countEl.textContent = `${allEstadia.length} alojamientos`;
+  if (allEstadia.length > 0) {
+    const label = `${allEstadia.length} alojamientos`;
+    if (countEl) countEl.textContent = label;
+    const hubEstadiaEl = document.getElementById('hub-estadia-count');
+    if (hubEstadiaEl) hubEstadiaEl.textContent = label;
   }
 
   if (allEstadia.length === 0 && container) {
@@ -2206,7 +2238,351 @@ function handleFindNearestStop(openMapAfter = false) {
   );
 }
 
+// --- RENDERIZADO Y LÓGICA: Incidencias Ciudadanas Anónimas ---
+function initIncidencias() {
+  renderIncidenciaCategorias();
+  renderIncidenciaHistory();
+
+  const form = document.getElementById('form-incidencia');
+  const camInput = document.getElementById('incidencia-foto-camara');
+  const galInput = document.getElementById('incidencia-foto-galeria');
+  const btnSacar = document.getElementById('btn-inc-sacar-foto');
+  const btnSubir = document.getElementById('btn-inc-subir-foto');
+  const btnQuitar = document.getElementById('btn-inc-quitar-foto');
+  const btnGps = document.getElementById('btn-inc-gps');
+
+  if (btnSacar && camInput && !btnSacar.dataset.bound) {
+    btnSacar.dataset.bound = 'true';
+    btnSacar.addEventListener('click', () => camInput.click());
+  }
+
+  if (btnSubir && galInput && !btnSubir.dataset.bound) {
+    btnSubir.dataset.bound = 'true';
+    btnSubir.addEventListener('click', () => galInput.click());
+  }
+
+  if (camInput && !camInput.dataset.bound) {
+    camInput.dataset.bound = 'true';
+    camInput.addEventListener('change', (e) => handleIncidenciaPhotoChange(e.target.files?.[0]));
+  }
+
+  if (galInput && !galInput.dataset.bound) {
+    galInput.dataset.bound = 'true';
+    galInput.addEventListener('change', (e) => handleIncidenciaPhotoChange(e.target.files?.[0]));
+  }
+
+  if (btnQuitar && !btnQuitar.dataset.bound) {
+    btnQuitar.dataset.bound = 'true';
+    btnQuitar.addEventListener('click', clearIncidenciaPhoto);
+  }
+
+  if (btnGps && !btnGps.dataset.bound) {
+    btnGps.dataset.bound = 'true';
+    btnGps.addEventListener('click', handleIncidenciaGps);
+  }
+
+  if (form && !form.dataset.bound) {
+    form.dataset.bound = 'true';
+    form.addEventListener('submit', handleIncidenciaSubmit);
+  }
+}
+
+function renderIncidenciaCategorias() {
+  const container = document.getElementById('incidencia-categorias');
+  if (!container) return;
+
+  container.innerHTML = INCIDENCIA_CATEGORIAS.map(cat => `
+    <button
+      type="button"
+      class="inc-cat-chip ${incSelectedCategoria === cat.id ? 'active' : ''}"
+      data-inc-cat="${escapeHtml(cat.id)}"
+      role="radio"
+      aria-checked="${incSelectedCategoria === cat.id ? 'true' : 'false'}"
+    >
+      <span aria-hidden="true">${cat.icon}</span>
+      <span>${escapeHtml(cat.label)}</span>
+    </button>
+  `).join('');
+
+  container.querySelectorAll('.inc-cat-chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      incSelectedCategoria = btn.dataset.incCat || INCIDENCIA_CATEGORIAS[0].id;
+      renderIncidenciaCategorias();
+    });
+  });
+}
+
+function showIncidenciaError(msg) {
+  const errEl = document.getElementById('incidencia-form-error');
+  if (!errEl) return;
+  if (!msg) {
+    errEl.style.display = 'none';
+    errEl.textContent = '';
+    return;
+  }
+  errEl.textContent = `⚠️ ${msg}`;
+  errEl.style.display = 'block';
+  errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+async function handleIncidenciaPhotoChange(file) {
+  if (!file) return;
+  showIncidenciaError('');
+
+  const picker = document.getElementById('incidencia-foto-picker');
+  const preview = document.getElementById('incidencia-foto-preview');
+  const imgEl = document.getElementById('incidencia-foto-img');
+  const metaEl = document.getElementById('incidencia-foto-meta');
+
+  try {
+    if (metaEl) metaEl.textContent = 'Optimizando foto...';
+    const compressed = await compressImageFile(file, 1024, 0.74);
+    incPhotoDataUrl = compressed.dataUrl;
+    incPhotoMeta = `Foto adjunta (${compressed.approxKB} KB)`;
+
+    if (imgEl) imgEl.src = incPhotoDataUrl;
+    if (metaEl) metaEl.textContent = `✅ ${incPhotoMeta}`;
+    if (picker) picker.style.display = 'none';
+    if (preview) preview.style.display = 'block';
+  } catch (err) {
+    clearIncidenciaPhoto();
+    showIncidenciaError(err.message || 'No se pudo cargar la foto seleccionada.');
+  }
+}
+
+function clearIncidenciaPhoto() {
+  incPhotoDataUrl = null;
+  incPhotoMeta = '';
+  const camInput = document.getElementById('incidencia-foto-camara');
+  const galInput = document.getElementById('incidencia-foto-galeria');
+  const picker = document.getElementById('incidencia-foto-picker');
+  const preview = document.getElementById('incidencia-foto-preview');
+  const imgEl = document.getElementById('incidencia-foto-img');
+
+  if (camInput) camInput.value = '';
+  if (galInput) galInput.value = '';
+  if (imgEl) imgEl.src = '';
+  if (preview) preview.style.display = 'none';
+  if (picker) picker.style.display = 'grid';
+}
+
+function renderIncidenciaGpsStatus(state, message = '') {
+  const box = document.getElementById('incidencia-gps-status');
+  const btn = document.getElementById('btn-inc-gps');
+  if (!box) return;
+
+  if (state === 'idle') {
+    box.style.display = 'none';
+    box.innerHTML = '';
+    if (btn) {
+      btn.classList.remove('is-captured');
+      btn.innerHTML = `
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+        <span>Usar mi ubicación actual</span>
+      `;
+    }
+    return;
+  }
+
+  if (state === 'loading') {
+    box.style.display = 'block';
+    box.className = 'inc-gps-status is-loading';
+    box.innerHTML = `<span>📡 Obteniendo tu ubicación GPS...</span>`;
+    return;
+  }
+
+  if (state === 'error') {
+    box.style.display = 'block';
+    box.className = 'inc-gps-status is-error';
+    box.innerHTML = `<span>⚠️ ${escapeHtml(message)}</span>`;
+    return;
+  }
+
+  if (state === 'ready' && incGpsCoords) {
+    const latStr = incGpsCoords.lat.toFixed(5);
+    const lonStr = incGpsCoords.lon.toFixed(5);
+    const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${latStr},${lonStr}`;
+    box.style.display = 'flex';
+    box.className = 'inc-gps-status is-ready';
+    box.innerHTML = `
+      <div>
+        <strong>📍 Ubicación capturada</strong>
+        <div class="inc-gps-coords">${latStr}, ${lonStr} · <a href="${mapsUrl}" target="_blank" rel="noopener">Ver en mapa</a></div>
+      </div>
+      <button type="button" class="inc-gps-clear" onclick="window.clearIncidenciaGps()">✕ Quitar</button>
+    `;
+    if (btn) {
+      btn.classList.add('is-captured');
+      btn.innerHTML = `<span>✅ Ubicación actual cargada (actualizar)</span>`;
+    }
+  }
+}
+
+function handleIncidenciaGps() {
+  showIncidenciaError('');
+  if (!navigator.geolocation) {
+    renderIncidenciaGpsStatus('error', 'Tu navegador no soporta GPS. Escribí la dirección arriba.');
+    return;
+  }
+
+  renderIncidenciaGpsStatus('loading');
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      incGpsCoords = {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude
+      };
+      renderIncidenciaGpsStatus('ready');
+    },
+    () => {
+      incGpsCoords = null;
+      renderIncidenciaGpsStatus('error', 'No pudimos obtener tu ubicación. Activá el GPS o escribí la dirección arriba.');
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+  );
+}
+
+async function handleIncidenciaSubmit(e) {
+  e.preventDefault();
+  if (incSubmitting) return;
+  showIncidenciaError('');
+
+  const descEl = document.getElementById('incidencia-descripcion');
+  const dirEl = document.getElementById('incidencia-direccion');
+  const submitBtn = document.getElementById('btn-submit-incidencia');
+
+  const descripcion = (descEl?.value || '').trim();
+  const direccion = (dirEl?.value || '').trim();
+
+  if (descripcion.length < 6) {
+    showIncidenciaError('Contanos brevemente qué pasó en el campo Incidencia.');
+    descEl?.focus();
+    return;
+  }
+
+  if (!incPhotoDataUrl) {
+    showIncidenciaError('Adjuntá una foto de la incidencia (podés sacarla con la cámara o elegirla del celular).');
+    return;
+  }
+
+  if (!direccion && !incGpsCoords) {
+    showIncidenciaError('Indicá la ubicación: escribí la dirección o tocá "Usar mi ubicación actual".');
+    dirEl?.focus();
+    return;
+  }
+
+  incSubmitting = true;
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = '⏳ Enviando reporte anónimo...';
+  }
+
+  try {
+    const res = await incidenciasService.submitIncidencia({
+      categoria: incSelectedCategoria,
+      descripcion,
+      fotoDataUrl: incPhotoDataUrl,
+      direccion,
+      lat: incGpsCoords?.lat ?? null,
+      lon: incGpsCoords?.lon ?? null
+    });
+
+    const formCard = document.getElementById('incidencia-form-card');
+    const successCard = document.getElementById('incidencia-success-card');
+
+    if (formCard) formCard.style.display = 'none';
+    if (successCard) {
+      const locLine = direccion
+        ? direccion
+        : (incGpsCoords ? `GPS (${incGpsCoords.lat.toFixed(5)}, ${incGpsCoords.lon.toFixed(5)})` : 'Ubicación adjunta');
+
+      const syncNote = res.ok
+        ? 'Tu reporte anónimo quedó registrado correctamente.'
+        : 'Tu reporte se guardó en este dispositivo (el servidor está en configuración o sin conexión momentánea).';
+
+      successCard.style.display = 'block';
+      successCard.innerHTML = `
+        <div class="inc-success-icon" aria-hidden="true">✅</div>
+        <h3 class="inc-success-title">¡Gracias por colaborar, vecino!</h3>
+        <p class="inc-success-sub">${escapeHtml(syncNote)}</p>
+        <div class="inc-success-code">Código de seguimiento: <strong>${escapeHtml(res.codigo)}</strong></div>
+        <div class="inc-success-summary">
+          <div><strong>Tipo:</strong> ${escapeHtml(incSelectedCategoria)}</div>
+          <div><strong>Detalle:</strong> ${escapeHtml(descripcion)}</div>
+          <div><strong>Ubicación:</strong> ${escapeHtml(locLine)}</div>
+        </div>
+        <button type="button" class="inc-submit-btn" onclick="window.resetIncidenciaForm()">
+          + Reportar otra incidencia
+        </button>
+      `;
+    }
+
+    renderIncidenciaHistory();
+    showBusToast('✅ Incidencia enviada', `Código anónimo: ${res.codigo}`, 'success');
+  } finally {
+    incSubmitting = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '📣 Enviar incidencia anónima';
+    }
+  }
+}
+
+function resetIncidenciaForm() {
+  const form = document.getElementById('form-incidencia');
+  const formCard = document.getElementById('incidencia-form-card');
+  const successCard = document.getElementById('incidencia-success-card');
+
+  if (form) form.reset();
+  incSelectedCategoria = INCIDENCIA_CATEGORIAS[0].id;
+  incGpsCoords = null;
+  clearIncidenciaPhoto();
+  renderIncidenciaGpsStatus('idle');
+  renderIncidenciaCategorias();
+  showIncidenciaError('');
+
+  if (successCard) successCard.style.display = 'none';
+  if (formCard) formCard.style.display = 'block';
+}
+
+function renderIncidenciaHistory() {
+  const section = document.getElementById('incidencia-history-section');
+  const listEl = document.getElementById('incidencia-history-list');
+  if (!section || !listEl) return;
+
+  const history = incidenciasService.getLocalHistory();
+  if (history.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+
+  section.style.display = 'block';
+  listEl.innerHTML = history.map(item => {
+    const fecha = formatFechaArgentina(item.created_at);
+    const ubicacion = item.direccion || (item.lat && item.lon ? `GPS: ${item.lat.toFixed(4)}, ${item.lon.toFixed(4)}` : 'Junín de los Andes');
+    return `
+      <div class="card inc-history-card">
+        <div class="inc-history-head">
+          <span class="inc-history-code">${escapeHtml(item.codigo)} · ${escapeHtml(item.categoria)}</span>
+          <span class="inc-history-status ${item.synced ? 'is-ok' : 'is-local'}">${escapeHtml(item.estado)}</span>
+        </div>
+        <p class="inc-history-desc">${escapeHtml(item.descripcion)}</p>
+        <div class="inc-history-meta">📍 ${escapeHtml(ubicacion)} · 🕒 ${escapeHtml(fecha)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
 // --- Métodos accesibles desde onclick del HTML ---
+window.clearIncidenciaGps = () => {
+  incGpsCoords = null;
+  renderIncidenciaGpsStatus('idle');
+};
+
+window.resetIncidenciaForm = () => {
+  resetIncidenciaForm();
+};
+
 window.goToTab = (tabId) => {
   switchTab(tabId);
 };

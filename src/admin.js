@@ -10,7 +10,8 @@ import {
   adminRadios,
   adminTelefonos,
   adminAvisos,
-  adminFrontera
+  adminFrontera,
+  adminIncidencias
 } from './services/adminService.js';
 
 import {
@@ -25,6 +26,7 @@ let farmaciasList = [];
 let radiosList = [];
 let telefonosList = [];
 let avisosList = [];
+let incidenciasList = [];
 let pendingTurnosPreview = [];
 
 // ─── INICIALIZACIÓN Y AUTH ───────────────────────────────────────────────────
@@ -108,7 +110,8 @@ async function loadAllAdminData() {
     refreshRadios(),
     refreshTelefonos(),
     refreshAvisos(),
-    refreshPasoFronterizo()
+    refreshPasoFronterizo(),
+    refreshIncidencias()
   ]);
 }
 
@@ -559,4 +562,99 @@ function initForms() {
     if (error) return showToast(`❌ Error: ${error}`, 'error');
     showToast('✅ Estado del Paso Mamuil Malal actualizado.');
   });
+
+  // 10. Refrescar Incidencias
+  const btnRefreshInc = document.getElementById('btn-refresh-incidencias');
+  if (btnRefreshInc) {
+    btnRefreshInc.addEventListener('click', () => refreshIncidencias());
+  }
 }
+
+// ─── INCIDENCIAS CIUDADANAS ──────────────────────────────────────────────────
+
+function escapeAdminHtml(str = '') {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function refreshIncidencias() {
+  const tbody = document.getElementById('tbody-incidencias');
+  const hint = document.getElementById('incidencias-admin-hint');
+  if (!tbody) return;
+
+  const { data, error } = await adminIncidencias.getAll();
+  if (error) {
+    if (hint) {
+      hint.innerHTML = `⚠️ Aún no está creada la tabla <code>public.incidencias</code> en Supabase (ejecutá <code>supabase_incidencias.sql</code> en el SQL Editor).`;
+    }
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Sin datos disponibles (${escapeAdminHtml(error)})</td></tr>`;
+    return;
+  }
+
+  incidenciasList = data || [];
+  if (hint) {
+    hint.textContent = `${incidenciasList.length} reporte(s) ciudadano(s) registrado(s).`;
+  }
+
+  if (incidenciasList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Todavía no hay incidencias reportadas.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = incidenciasList.map(item => {
+    const fecha = item.created_at
+      ? new Date(item.created_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      : '-';
+    const mapsLink = item.lat && item.lon
+      ? `<a href="https://www.google.com/maps/search/?api=1&query=${item.lat},${item.lon}" target="_blank" rel="noopener" style="color:var(--primary);font-weight:700;">🗺️ Ver GPS</a>`
+      : '';
+    const fotoHtml = item.foto_url
+      ? `<a href="${escapeAdminHtml(item.foto_url)}" target="_blank" rel="noopener"><img src="${escapeAdminHtml(item.foto_url)}" alt="Foto" style="width:72px;height:54px;object-fit:cover;border-radius:6px;border:1px solid #E2E8F0;"></a>`
+      : '<span style="color:var(--muted);font-size:12px;">Sin foto</span>';
+
+    return `
+      <tr>
+        <td>
+          <strong>${escapeAdminHtml(item.codigo || '-')}</strong><br>
+          <small style="color:var(--muted);">${escapeAdminHtml(fecha)} hs</small>
+        </td>
+        <td>${fotoHtml}</td>
+        <td>
+          <div style="font-size:11px;font-weight:700;color:var(--primary);text-transform:uppercase;">${escapeAdminHtml(item.categoria || 'General')}</div>
+          <div style="font-weight:600;margin:2px 0;">${escapeAdminHtml(item.descripcion || '')}</div>
+          <div style="font-size:12px;color:var(--muted);">
+            ${item.direccion ? `📍 ${escapeAdminHtml(item.direccion)} ` : ''}${mapsLink}
+          </div>
+        </td>
+        <td>
+          <select onchange="window.updateIncidenciaEstado('${escapeAdminHtml(item.id)}', this.value)" style="padding:4px 8px;border-radius:6px;border:1px solid #CBD5E1;font-size:12px;">
+            <option value="Pendiente" ${item.estado === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+            <option value="En revisión" ${item.estado === 'En revisión' ? 'selected' : ''}>En revisión</option>
+            <option value="Resuelta" ${item.estado === 'Resuelta' ? 'selected' : ''}>Resuelta</option>
+          </select>
+        </td>
+        <td>
+          <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:12px;" onclick="window.deleteIncidencia('${escapeAdminHtml(item.id)}')">Eliminar</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.updateIncidenciaEstado = async (id, nuevoEstado) => {
+  const { error } = await adminIncidencias.updateEstado(id, nuevoEstado);
+  if (error) return showToast(`❌ Error actualizando estado: ${error}`, 'error');
+  showToast(`✅ Incidencia marcada como "${nuevoEstado}".`);
+};
+
+window.deleteIncidencia = async (id) => {
+  if (!confirm('¿Eliminar esta incidencia permanentemente?')) return;
+  const { error } = await adminIncidencias.delete(id);
+  if (error) return showToast(`❌ Error eliminando: ${error}`, 'error');
+  showToast('🗑️ Incidencia eliminada.');
+  refreshIncidencias();
+};

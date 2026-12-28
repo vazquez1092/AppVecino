@@ -71,6 +71,7 @@
         <button class="tab-btn" data-tab="radios">📻 Radios</button>
         <button class="tab-btn" data-tab="telefonos">☎️ Teléfonos</button>
         <button class="tab-btn" data-tab="avisos">📢 Avisos</button>
+        <button class="tab-btn" data-tab="incidencias">📣 Incidencias</button>
       </div>
 
       <!-- ================= TAB 1: TURNOS ================= -->
@@ -314,6 +315,33 @@
             <table>
               <thead><tr><th>Tipo</th><th>Título</th><th>Estado</th><th>Acciones</th></tr></thead>
               <tbody id="tbody-avisos"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 6: INCIDENCIAS ================= -->
+      <section id="tab-incidencias" class="tab-panel">
+        <div class="panel-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <h2 style="margin-bottom:0;">📣 Reportes de Incidencias Anónimas</h2>
+            <button type="button" id="btn-refresh-incidencias" class="btn btn-secondary">🔄 Actualizar</button>
+          </div>
+          <p id="incidencias-admin-hint" style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Reportes ciudadanos recibidos con foto y ubicación.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha / Código</th>
+                  <th>Foto</th>
+                  <th>Incidencia y Ubicación</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-incidencias"></tbody>
             </table>
           </div>
         </div>

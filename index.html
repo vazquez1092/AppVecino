@@ -278,14 +278,203 @@
         </div>
       </section>
 
-      <!-- ================= PESTAÑA 4: ¿DÓNDE COMER? ================= -->
+      <!-- ================= PESTAÑA CENTRAL: INCIDENCIAS ================= -->
+      <section id="view-incidencias" class="view-section">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Incidencias 📣</h2>
+            <p class="view-desc">Reportá un problema en la ciudad de forma 100% anónima con foto y ubicación.</p>
+          </div>
+          <span class="incidencia-anon-pill">🔒 100% Anónimo</span>
+        </div>
+
+        <!-- Formulario principal de reporte anónimo -->
+        <div id="incidencia-form-card" class="card incidencia-form-card">
+          <form id="form-incidencia" novalidate>
+            <!-- Categoría rápida -->
+            <div class="inc-field-group">
+              <label class="inc-label">Tipo de incidencia</label>
+              <div id="incidencia-categorias" class="inc-cat-grid" role="radiogroup" aria-label="Tipo de incidencia"></div>
+            </div>
+
+            <!-- Descripción de la incidencia -->
+            <div class="inc-field-group">
+              <label for="incidencia-descripcion" class="inc-label">Incidencia <span class="inc-req">*</span></label>
+              <textarea
+                id="incidencia-descripcion"
+                class="inc-textarea"
+                rows="3"
+                maxlength="400"
+                required
+                placeholder="Ej: Bache profundo cruce de calles La Salle y Coronel Suárez"
+              ></textarea>
+              <p class="inc-helper">En una sola frase, contanos qué pasó y dónde está el problema.</p>
+            </div>
+
+            <!-- Foto de la incidencia (Cámara o Galería) -->
+            <div class="inc-field-group">
+              <label class="inc-label">Foto de la incidencia <span class="inc-req">*</span></label>
+              <input type="file" id="incidencia-foto-camara" accept="image/*" capture="environment" class="sr-only">
+              <input type="file" id="incidencia-foto-galeria" accept="image/*" class="sr-only">
+
+              <div id="incidencia-foto-picker" class="inc-photo-grid">
+                <button type="button" id="btn-inc-sacar-foto" class="inc-photo-tile">
+                  <span class="inc-photo-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+                  </span>
+                  <span class="inc-photo-texts">
+                    <strong>Sacar foto</strong>
+                    <small>Abrir cámara</small>
+                  </span>
+                </button>
+
+                <button type="button" id="btn-inc-subir-foto" class="inc-photo-tile">
+                  <span class="inc-photo-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                  </span>
+                  <span class="inc-photo-texts">
+                    <strong>Subir imagen</strong>
+                    <small>Del celular</small>
+                  </span>
+                </button>
+              </div>
+
+              <!-- Vista previa de la foto cargada -->
+              <div id="incidencia-foto-preview" class="inc-photo-preview" style="display:none;">
+                <img id="incidencia-foto-img" src="" alt="Foto adjunta de la incidencia">
+                <div class="inc-photo-preview-bar">
+                  <span id="incidencia-foto-meta" class="inc-photo-meta">Foto lista</span>
+                  <button type="button" id="btn-inc-quitar-foto" class="inc-photo-remove-btn">✕ Cambiar foto</button>
+                </div>
+              </div>
+
+              <p class="inc-helper">Podés sacar una foto en el momento o elegir una imagen guardada en el teléfono.</p>
+            </div>
+
+            <hr class="inc-divider">
+
+            <!-- Ubicación: Dirección escrita O Ubicación actual -->
+            <div class="inc-field-group">
+              <div class="inc-loc-header">
+                <span class="inc-loc-pin" aria-hidden="true">📍</span>
+                <div>
+                  <div class="inc-label" style="margin-bottom:1px;">Ubicación</div>
+                  <p class="inc-helper" style="margin-top:0;">Elegí una de las dos opciones. Con completar una es suficiente.</p>
+                </div>
+              </div>
+
+              <!-- Opción 1: Dirección escrita -->
+              <div class="inc-loc-card">
+                <label for="incidencia-direccion" class="inc-loc-card-title">1. Dirección escrita</label>
+                <p class="inc-loc-card-sub">Escribí la calle, altura o una referencia que permita ubicar el lugar.</p>
+                <input
+                  type="text"
+                  id="incidencia-direccion"
+                  class="inc-input"
+                  maxlength="200"
+                  placeholder="Ej.: San Martín 450 o esquina San Martín y Lamadrid"
+                  autocomplete="street-address"
+                >
+              </div>
+
+              <!-- Opción 2: Mi ubicación actual -->
+              <div class="inc-loc-card">
+                <div class="inc-loc-card-title">2. Mi ubicación actual</div>
+                <p class="inc-loc-card-sub">Usá la ubicación del celular o dispositivo desde el que estás haciendo el reporte.</p>
+                <button type="button" id="btn-inc-gps" class="inc-gps-btn">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                  <span>Usar mi ubicación actual</span>
+                </button>
+                <div id="incidencia-gps-status" class="inc-gps-status" style="display:none;"></div>
+              </div>
+            </div>
+
+            <!-- Mensaje de validación -->
+            <div id="incidencia-form-error" class="inc-error-box" style="display:none;" role="alert"></div>
+
+            <!-- Botón Enviar -->
+            <button type="submit" id="btn-submit-incidencia" class="inc-submit-btn">
+              📣 Enviar incidencia anónima
+            </button>
+          </form>
+        </div>
+
+        <!-- Tarjeta de confirmación tras enviar -->
+        <div id="incidencia-success-card" class="card inc-success-card" style="display:none;"></div>
+
+        <!-- Historial local de reportes enviados por este dispositivo -->
+        <div id="incidencia-history-section" style="display:none; margin-top:18px;">
+          <h3 class="section-heading">Tus reportes recientes (en este dispositivo)</h3>
+          <div id="incidencia-history-list" class="inc-history-list"></div>
+        </div>
+      </section>
+
+      <!-- ================= PESTAÑA: SERVICIOS JUNÍN (HUB UNIFICADO) ================= -->
+      <section id="view-servicios" class="view-section">
+        <div class="view-header">
+          <h2 class="view-title">Servicios Junín 🏔️</h2>
+          <p class="view-desc">Gastronomía, alojamientos y teléfonos útiles de Junín de los Andes en un solo lugar.</p>
+        </div>
+
+        <div class="servicios-hub-grid">
+          <!-- Tarjeta 1: ¿Dónde comer? -->
+          <button type="button" class="card servicio-hub-card is-comer" onclick="window.goToTab('donde-comer')">
+            <div class="servicio-hub-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>
+            </div>
+            <div class="servicio-hub-body">
+              <div class="servicio-hub-top">
+                <h3 class="servicio-hub-title">¿Dónde comer?</h3>
+                <span id="hub-comer-count" class="servicio-hub-pill">Gastronomía</span>
+              </div>
+              <p class="servicio-hub-desc">Restaurantes, cervecerías, cafés, parrillas y sabores locales de Junín de los Andes.</p>
+              <span class="servicio-hub-cta">Ver lugares para comer →</span>
+            </div>
+          </button>
+
+          <!-- Tarjeta 2: Estadía -->
+          <button type="button" class="card servicio-hub-card is-estadia" onclick="window.goToTab('estadia')">
+            <div class="servicio-hub-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path></svg>
+            </div>
+            <div class="servicio-hub-body">
+              <div class="servicio-hub-top">
+                <h3 class="servicio-hub-title">Estadía</h3>
+                <span id="hub-estadia-count" class="servicio-hub-pill">Alojamientos</span>
+              </div>
+              <p class="servicio-hub-desc">Cabañas, hoteles, hosterías, aparts y hospedajes habilitados con contacto directo.</p>
+              <span class="servicio-hub-cta">Explorar alojamientos →</span>
+            </div>
+          </button>
+
+          <!-- Tarjeta 3: Guía y Teléfonos -->
+          <button type="button" class="card servicio-hub-card is-telefonos" onclick="window.goToTab('telefonos')">
+            <div class="servicio-hub-logo" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+            </div>
+            <div class="servicio-hub-body">
+              <div class="servicio-hub-top">
+                <h3 class="servicio-hub-title">Guía y Teléfonos</h3>
+                <span id="hub-telefonos-count" class="servicio-hub-pill">Guardias 24 hs</span>
+              </div>
+              <p class="servicio-hub-desc">Policía, Bomberos, Hospital, servicios públicos y números útiles con llamada directa.</p>
+              <span class="servicio-hub-cta">Abrir guía telefónica →</span>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================= SUB-VISTA SERVICIOS: ¿DÓNDE COMER? ================= -->
       <section id="view-donde-comer" class="view-section">
         <div class="view-header view-header-row">
           <div>
             <h2 class="view-title">¿Dónde comer? 🍽️</h2>
             <p class="view-desc">Restaurantes, cervecerías, cafés y sabores de Junín de los Andes.</p>
           </div>
-          <span id="donde-comer-count" class="view-count-pill"></span>
+          <div class="subview-header-actions">
+            <span id="donde-comer-count" class="view-count-pill"></span>
+            <button type="button" class="btn-back-inicio" onclick="window.goToTab('servicios')">← Servicios Junín</button>
+          </div>
         </div>
 
         <input type="text" id="search-donde-comer" class="search-bar" placeholder="🔍 Buscar restaurante, cervecería, dirección..." autocomplete="off">
@@ -300,14 +489,17 @@
         </div>
       </section>
 
-      <!-- ================= PESTAÑA 5: ESTADÍA ================= -->
+      <!-- ================= SUB-VISTA SERVICIOS: ESTADÍA ================= -->
       <section id="view-estadia" class="view-section">
         <div class="view-header view-header-row">
           <div>
             <h2 class="view-title">Estadía 🛏️</h2>
             <p class="view-desc">Cabañas, hoteles, hosterías y alojamientos en Junín de los Andes.</p>
           </div>
-          <span id="estadia-count" class="view-count-pill"></span>
+          <div class="subview-header-actions">
+            <span id="estadia-count" class="view-count-pill"></span>
+            <button type="button" class="btn-back-inicio" onclick="window.goToTab('servicios')">← Servicios Junín</button>
+          </div>
         </div>
 
         <input type="text" id="search-estadia" class="search-bar" placeholder="🔍 Buscar alojamiento, cabaña, dirección o servicio..." autocomplete="off">
@@ -322,11 +514,14 @@
         </div>
       </section>
 
-      <!-- ================= PESTAÑA 6: TELÉFONOS Y GUÍA ================= -->
+      <!-- ================= SUB-VISTA SERVICIOS: TELÉFONOS Y GUÍA ================= -->
       <section id="view-telefonos" class="view-section">
-        <div class="view-header">
-          <h2 class="view-title">Emergencias y Teléfonos ☎️</h2>
-          <p class="view-desc">Guardias 24hs, servicios públicos y teléfonos útiles de Junín de los Andes.</p>
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Emergencias y Teléfonos ☎️</h2>
+            <p class="view-desc">Guardias 24hs, servicios públicos y teléfonos útiles de Junín de los Andes.</p>
+          </div>
+          <button type="button" class="btn-back-inicio" onclick="window.goToTab('servicios')">← Servicios Junín</button>
         </div>
 
         <!-- Llamadas directas 1-toque -->
@@ -364,7 +559,7 @@
       <button id="player-btn-toggle" class="player-btn-play" aria-label="Reproducir o pausar">▶</button>
     </div>
 
-    <!-- Barra de Navegación Inferior (6 Tabs - visible en móvil y desktop) -->
+    <!-- Barra de Navegación Inferior (5 Tabs con Incidencias en el centro) -->
     <nav class="bottom-nav" aria-label="Navegación principal">
       <button class="nav-tab active" data-target="inicio">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
@@ -376,24 +571,19 @@
         <span>Radios</span>
       </button>
 
+      <button class="nav-tab nav-tab-center" data-target="incidencias">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+        <span>Incidencias</span>
+      </button>
+
       <button class="nav-tab" data-target="transporte">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"></path><path d="M15 6v6"></path><path d="M2 12h19.6"></path><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"></path><circle cx="7" cy="18" r="2"></circle><path d="M9 18h5"></path><circle cx="16" cy="18" r="2"></circle></svg>
         <span>Colectivo</span>
       </button>
 
-      <button class="nav-tab" data-target="donde-comer">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>
-        <span>¿Dónde comer?</span>
-      </button>
-
-      <button class="nav-tab" data-target="estadia">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4v16"></path><path d="M2 8h18a2 2 0 0 1 2 2v10"></path><path d="M2 17h20"></path><path d="M6 8v9"></path></svg>
-        <span>Estadía</span>
-      </button>
-
-      <button class="nav-tab" data-target="telefonos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-        <span>Guía y Teléfonos</span>
+      <button class="nav-tab" data-target="servicios">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect></svg>
+        <span>Servicios Junín</span>
       </button>
     </nav>
 
