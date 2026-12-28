@@ -568,9 +568,11 @@ function renderRadiosView(filter = '') {
   const container = document.getElementById('radios-list');
   if (!container) return;
 
-  const filtered = allRadios.filter(r => 
-    r.nombre.toLowerCase().includes(filter) || 
-    (r.frecuencia && r.frecuencia.toLowerCase().includes(filter))
+  const q = String(filter || '').toLowerCase().trim();
+  const filtered = allRadios.filter(r =>
+    r.nombre.toLowerCase().includes(q) ||
+    (r.frecuencia && r.frecuencia.toLowerCase().includes(q)) ||
+    (r.ambito && r.ambito.toLowerCase().includes(q))
   );
 
   if (filtered.length === 0) {
@@ -580,30 +582,58 @@ function renderRadiosView(filter = '') {
 
   const { currentRadio, state } = audioPlayerService.getStatus();
 
-  container.innerHTML = filtered.map(radio => {
+  const renderRadioCard = (radio) => {
     const isPlayingThis = currentRadio?.id === radio.id && state === PlayerState.PLAYING;
     const isLoadingThis = currentRadio?.id === radio.id && state === PlayerState.LOADING;
 
     return `
       <div class="radio-item ${isPlayingThis ? 'is-playing' : ''}">
-        <div class="radio-info" onclick="window.playRadio('${radio.id}')" style="cursor:pointer;">
-          <img src="${radio.logo_url || 'icons/icon-192.svg'}" alt="${radio.nombre}" class="radio-logo" onerror="this.src='icons/icon-192.svg'"/>
+        <div class="radio-info" onclick="window.playRadio('${escapeHtml(radio.id)}')" style="cursor:pointer;">
+          <img src="${escapeHtml(radio.logo_url || 'icons/icon-192.svg')}" alt="${escapeHtml(radio.nombre)}" class="radio-logo" onerror="this.src='icons/icon-192.svg'"/>
           <div class="radio-meta">
-            <h4>${radio.nombre}</h4>
-            <p>${radio.frecuencia || 'FM Junín'}</p>
+            <h4>${escapeHtml(radio.nombre)}</h4>
+            <p>${escapeHtml(radio.frecuencia || 'FM Junín')}</p>
           </div>
         </div>
         <div class="radio-actions">
-          <button class="btn-fav ${radio.isFavorite ? 'active' : ''}" onclick="window.toggleFav('${radio.id}')" title="Marcar como favorita">
+          <button class="btn-fav ${radio.isFavorite ? 'active' : ''}" onclick="window.toggleFav('${escapeHtml(radio.id)}')" title="Marcar como favorita">
             ★
           </button>
-          <button class="btn-play-sm" onclick="window.playRadio('${radio.id}')">
+          <button class="btn-play-sm" onclick="window.playRadio('${escapeHtml(radio.id)}')" aria-label="Reproducir ${escapeHtml(radio.nombre)}">
             ${isLoadingThis ? '⏳' : (isPlayingThis ? '⏸' : '▶')}
           </button>
         </div>
       </div>
     `;
-  }).join('');
+  };
+
+  const locales = filtered.filter(r => r.ambito !== 'nacional');
+  const nacionales = filtered.filter(r => r.ambito === 'nacional');
+
+  const sections = [];
+  if (locales.length > 0) {
+    sections.push(`
+      <div class="radios-group">
+        <h3 class="radios-group-title">🏔️ Radios Locales · Junín de los Andes</h3>
+        <div class="cards-grid-2">
+          ${locales.map(renderRadioCard).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  if (nacionales.length > 0) {
+    sections.push(`
+      <div class="radios-group">
+        <h3 class="radios-group-title">🇦🇷 Radios Nacionales · Más populares</h3>
+        <div class="cards-grid-2">
+          ${nacionales.map(renderRadioCard).join('')}
+        </div>
+      </div>
+    `);
+  }
+
+  container.innerHTML = sections.join('');
 }
 
 function renderInicioFavorites() {

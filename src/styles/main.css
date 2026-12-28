@@ -4402,3 +4402,19 @@ body {
   justify-content: flex-end;
 }
 
+/* Grupos de Radios (Locales y Nacionales) */
+.radios-sections-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.radios-group-title {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--color-primary);
+  margin: 0 0 10px 2px;
+}
+

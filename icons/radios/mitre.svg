@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <linearGradient id="g-mitre" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B4F9C"/>
+      <stop offset="100%" stop-color="#062B5B"/>
+    </linearGradient>
+  </defs>
+  <rect width="120" height="120" rx="22" fill="url(#g-mitre)"/>
+  <text x="60" y="54" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="900" font-size="28" fill="#FFFFFF" letter-spacing="0.5">MITRE</text>
+  <rect x="24" y="66" width="72" height="26" rx="13" fill="#38BDF8"/>
+  <text x="60" y="84" text-anchor="middle" font-family="system-ui,-apple-system,sans-serif" font-weight="800" font-size="14" fill="#062B5B">AM 790</text>
+</svg>

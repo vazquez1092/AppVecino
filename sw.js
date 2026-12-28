@@ -1,4 +1,4 @@
-const CACHE_NAME = 'infojunin-core-v22';
+const CACHE_NAME = 'infojunin-core-v23';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -22,7 +22,11 @@ const ASSETS_TO_CACHE = [
   './src/services/incidenciasService.js',
   './src/services/noticiasService.js',
   './icons/icon-192.svg',
-  './icons/icon-512.svg'
+  './icons/icon-512.svg',
+  './icons/radios/mitre.svg',
+  './icons/radios/la100.svg',
+  './icons/radios/aspen.svg',
+  './icons/radios/cadena3.svg'
 ];
 
 self.addEventListener('install', (event) => {
