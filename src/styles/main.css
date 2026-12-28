@@ -4205,8 +4205,7 @@ body {
 
   .noticias-slide-media {
     width: 260px;
-    height: auto;
-    min-height: 150px;
+    height: 162px;
   }
 
   .noticias-slide-content {
@@ -4228,8 +4227,8 @@ body {
   }
 
   .noticias-slide-media {
-    width: 290px;
-    min-height: 164px;
+    width: 295px;
+    height: 172px;
   }
 
   .noticias-grid {

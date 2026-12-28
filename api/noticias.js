@@ -57,7 +57,8 @@ function normalizeTitleKey(title = '') {
 const STOPWORDS = new Set([
   'junin', 'andes', 'neuquen', 'para', 'sobre', 'desde', 'hasta', 'como', 'entre',
   'este', 'esta', 'estos', 'estas', 'tendra', 'nuevo', 'nueva', 'nuevos', 'nuevas',
-  'ciudad', 'local', 'provincia', 'tras', 'ante', 'bajo', 'hacia', 'todos', 'todas'
+  'ciudad', 'local', 'provincia', 'tras', 'ante', 'bajo', 'hacia', 'todos', 'todas',
+  'barrio', 'nehuen', 'centro', 'obra', 'obras'
 ]);
 
 function areTitlesSimilar(a = '', b = '') {
@@ -72,7 +73,8 @@ function areTitlesSimilar(a = '', b = '') {
   for (const w of wordsA) {
     if (wordsB.has(w)) common += 1;
   }
-  return common >= 2 && common / Math.min(wordsA.size, wordsB.size) >= 0.45;
+  const minSize = Math.min(wordsA.size, wordsB.size);
+  return (common >= 3 && common / minSize >= 0.5) || (common >= 2 && common / minSize >= 0.65);
 }
 
 async function fetchText(url, timeoutMs = 8000) {
