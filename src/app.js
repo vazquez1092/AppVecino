@@ -129,11 +129,12 @@ function initDateAndNetwork() {
   const updateNetworkStatus = () => {
     if (!networkBadge) return;
     if (navigator.onLine) {
+      networkBadge.style.display = 'none';
       networkBadge.className = 'network-badge';
-      networkBadge.innerHTML = '<span class="status-dot"></span> <span class="network-label">Online</span>';
     } else {
+      networkBadge.style.display = 'inline-flex';
       networkBadge.className = 'network-badge offline';
-      networkBadge.innerHTML = '<span class="status-dot"></span> <span class="network-label">Offline</span>';
+      networkBadge.innerHTML = '<span class="status-dot"></span> <span class="network-label">Sin conexión</span>';
     }
   };
 
@@ -218,12 +219,19 @@ function initAudioPlayerSubscriber() {
   const radioTitle = document.getElementById('player-radio-name');
   const radioFreq = document.getElementById('player-radio-freq');
   const btnPlay = document.getElementById('player-btn-toggle');
+  const btnClose = document.getElementById('player-btn-close');
   const soundWave = document.getElementById('player-wave');
   const statusText = document.getElementById('player-status-text');
 
   btnPlay.addEventListener('click', () => {
     audioPlayerService.togglePlay();
   });
+
+  if (btnClose) {
+    btnClose.addEventListener('click', () => {
+      audioPlayerService.stop();
+    });
+  }
 
   audioPlayerService.subscribe(({ state, currentRadio, isPlaying, isLoading }) => {
     if (!currentRadio) {
@@ -453,19 +461,24 @@ function renderPasoFronterizoWidget(paso) {
         <span class="paso-badge ${badgeClass}">${statusIcon} ${escapeHtml(estadoActual)}</span>
       </div>
       ${detalleHtml}
-      <div class="paso-footer">
+      <div class="paso-footer paso-footer-row">
         <span>Última verificación: ${escapeHtml(fechaAct)}</span>
+        <button type="button" class="btn-share-inline" onclick="window.sharePasoFronterizo()">📤 Compartir</button>
       </div>
     </div>
   `;
 }
 
 // --- RENDERIZADO: Farmacia de Turno ---
+let latestFarmaciaTurno = null;
+
 async function renderFarmaciaTurno() {
   const containerInicio = document.getElementById('hero-turno-inicio');
   const containerFarmacias = document.getElementById('hero-turno-farmacias');
+  const containerManana = document.getElementById('hero-turno-manana');
 
   const { data: turno, fromCache } = await farmaciasService.getTurnoActual();
+  latestFarmaciaTurno = turno;
 
   const template = (t, isInicio = false) => {
     const clickableAttrs = isInicio
@@ -494,11 +507,14 @@ async function renderFarmaciaTurno() {
 
     return `
       <div class="card card-turno-hero${clickableClass}" ${clickableAttrs}>
-        <span class="badge-turno">🟢 Farmacia de Turno Hoy</span>
-        <h3 class="turno-farmacia-nombre">${t.nombre}</h3>
-        <p class="turno-direccion">📍 ${t.direccion || 'Junín de los Andes'}</p>
-        <span class="turno-horario">⏰ Turno: 08:00 AM a 08:00 AM</span>
-        ${t.notas ? `<p style="font-size:12px;color:#475569;margin-top:4px;">ℹ️ ${t.notas}</p>` : ''}
+        <div class="turno-card-top-row">
+          <span class="badge-turno">🟢 Farmacia de Turno Hoy</span>
+          <button type="button" class="btn-share-inline" onclick="event.stopPropagation(); window.shareFarmaciaTurno()" title="Compartir farmacia de turno">📤 Compartir</button>
+        </div>
+        <h3 class="turno-farmacia-nombre">${escapeHtml(t.nombre)}</h3>
+        <p class="turno-direccion">📍 ${escapeHtml(t.direccion || 'Junín de los Andes')}</p>
+        <span class="turno-horario">⏰ Turno: 08:30 AM a 08:30 AM</span>
+        ${t.notas ? `<p style="font-size:12px;color:#475569;margin-top:4px;">ℹ️ ${escapeHtml(t.notas)}</p>` : ''}
         ${cacheNotice}
 
         <div class="action-grid">
@@ -529,6 +545,25 @@ async function renderFarmaciaTurno() {
     }
   }
   if (containerFarmacias) containerFarmacias.innerHTML = template(turno, false);
+
+  // Cargar y mostrar próximo turno (mañana desde las 08:30 hs) en la vista de Farmacias
+  if (containerManana) {
+    const { data: manana } = await farmaciasService.getTurnoManana(turno?.fecha_fin || null);
+    if (manana && manana.nombre && manana.nombre !== turno?.nombre) {
+      containerManana.innerHTML = `
+        <div class="card turno-manana-card">
+          <div class="turno-manana-info">
+            <span class="turno-manana-badge">📅 Próximo turno (mañana desde 08:30 hs)</span>
+            <h4 class="turno-manana-nombre">${escapeHtml(manana.nombre)}</h4>
+            <p class="turno-manana-dir">📍 ${escapeHtml(manana.direccion || 'Junín de los Andes')}</p>
+          </div>
+          ${manana.telefono ? `<a href="tel:${escapeHtml(manana.telefono)}" class="btn-action btn-action-call turno-manana-call">📞 Llamar</a>` : ''}
+        </div>
+      `;
+    } else {
+      containerManana.innerHTML = '';
+    }
+  }
 
   // Cargar lista completa de farmacias en la pestaña Farmacias
   const listContainer = document.getElementById('todas-farmacias-list');
@@ -2800,22 +2835,48 @@ function renderInicioNoticiasCarousel() {
   startNoticiasCarouselAutoplay();
 }
 
+let noticiasActiveCategory = 'Todas';
+let noticiasModalCurrentId = null;
+
 function renderNoticiasFullView() {
   const listEl = document.getElementById('noticias-full-list');
   const pillEl = document.getElementById('noticias-count-pill');
+  const filtersEl = document.getElementById('noticias-cat-filters');
   if (!listEl) return;
 
   const latest10 = allNoticias.slice(0, 10);
-  if (pillEl) {
-    pillEl.textContent = `Últimas ${latest10.length} noticias`;
+
+  // Construir filtros de categoría dinámicamente
+  if (filtersEl) {
+    const cats = ['Todas', ...new Set(latest10.map(n => n.categoria || 'Actualidad Local'))];
+    if (!cats.includes(noticiasActiveCategory)) {
+      noticiasActiveCategory = 'Todas';
+    }
+    filtersEl.innerHTML = cats.map(cat => `
+      <button
+        type="button"
+        class="noticias-cat-chip ${cat === noticiasActiveCategory ? 'active' : ''}"
+        onclick="window.setNoticiasCategory('${escapeHtml(cat)}')"
+      >${escapeHtml(cat)}</button>
+    `).join('');
   }
 
-  if (latest10.length === 0) {
-    listEl.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudieron cargar las noticias en este momento. Probá tocando Actualizar.</p>`;
+  const visibleItems = noticiasActiveCategory === 'Todas'
+    ? latest10
+    : latest10.filter(n => (n.categoria || 'Actualidad Local') === noticiasActiveCategory);
+
+  if (pillEl) {
+    pillEl.textContent = noticiasActiveCategory === 'Todas'
+      ? `Últimas ${latest10.length} noticias`
+      : `${visibleItems.length} de ${latest10.length}`;
+  }
+
+  if (visibleItems.length === 0) {
+    listEl.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No hay noticias en esta categoría por el momento.</p>`;
     return;
   }
 
-  listEl.innerHTML = latest10.map(item => {
+  listEl.innerHTML = visibleItems.map(item => {
     const fechaTxt = formatNoticiaFecha(item.fecha);
     const categoria = item.categoria || 'Actualidad Local';
     const catClass = getNoticiaCategoriaClass(categoria);
@@ -2852,6 +2913,7 @@ function openNoticiaModalById(id) {
   const modal = document.getElementById('noticia-reader-modal');
   if (!item || !modal) return;
 
+  noticiasModalCurrentId = item.id;
   const mediaEl = document.getElementById('noticia-modal-media');
   const metaEl = document.getElementById('noticia-modal-meta');
   const titleEl = document.getElementById('noticia-modal-title');
@@ -2891,6 +2953,12 @@ function openNoticiaModalById(id) {
     bodyEl.innerHTML = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('') + extraSocialLink;
   }
 
+  const prevBtn = document.getElementById('btn-noticia-prev');
+  const nextBtn = document.getElementById('btn-noticia-next');
+  const idx = allNoticias.findIndex(n => n.id === item.id);
+  if (prevBtn) prevBtn.disabled = idx <= 0;
+  if (nextBtn) nextBtn.disabled = idx < 0 || idx >= allNoticias.length - 1;
+
   noticiasCarouselPaused = true;
   modal.style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -2901,11 +2969,151 @@ function closeNoticiaModal() {
   if (modal) modal.style.display = 'none';
   document.body.style.overflow = '';
   noticiasCarouselPaused = false;
+  noticiasModalCurrentId = null;
 }
 
+// Cerrar modal de noticia con tecla Escape y navegar con flechas
+document.addEventListener('keydown', (e) => {
+  const modal = document.getElementById('noticia-reader-modal');
+  if (!modal || modal.style.display === 'none') return;
+  if (e.key === 'Escape') {
+    closeNoticiaModal();
+  } else if (e.key === 'ArrowLeft') {
+    window.stepNoticiaModal(-1);
+  } else if (e.key === 'ArrowRight') {
+    window.stepNoticiaModal(1);
+  }
+});
+
+// --- Compartir por WhatsApp / Web Share API ---
+async function shareContent({ title = 'InfoJunín', text = '' }) {
+  const url = 'https://app-vecina-junin.vercel.app';
+  const fullMessage = `${text}\n\n📲 InfoJunín: ${url}`;
+
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text, url });
+      return;
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  const waUrl = `https://wa.me/?text=${encodeURIComponent(fullMessage)}`;
+  window.open(waUrl, '_blank', 'noopener');
+}
+
+// --- Banner guiado de instalación PWA en Servicios Junín ---
+let deferredInstallPrompt = null;
+
+function renderPwaInstallCard() {
+  const card = document.getElementById('pwa-install-card');
+  if (!card) return;
+
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  if (isStandalone) {
+    card.style.display = 'none';
+    return;
+  }
+
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+  if (deferredInstallPrompt) {
+    card.style.display = 'flex';
+    card.innerHTML = `
+      <div class="pwa-install-text">
+        <strong>📲 Instalá InfoJunín en tu celular</strong>
+        <p>Accedé con un toque desde tu pantalla de inicio, más rápido y sin abrir el navegador.</p>
+      </div>
+      <button type="button" id="btn-pwa-install" class="pwa-install-btn">Instalar app</button>
+    `;
+    const btn = document.getElementById('btn-pwa-install');
+    if (btn) {
+      btn.addEventListener('click', async () => {
+        if (!deferredInstallPrompt) return;
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        card.style.display = 'none';
+      });
+    }
+  } else if (isIOS) {
+    card.style.display = 'flex';
+    card.innerHTML = `
+      <div class="pwa-install-text">
+        <strong>📲 Agregá InfoJunín a tu iPhone</strong>
+        <p>Tocá el botón <strong>Compartir</strong> en Safari y elegí <strong>"Agregar a inicio"</strong>.</p>
+      </div>
+    `;
+  } else {
+    card.style.display = 'none';
+  }
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  renderPwaInstallCard();
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  renderPwaInstallCard();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderPwaInstallCard();
+});
+
 // --- Métodos accesibles desde onclick del HTML ---
+window.setNoticiasCategory = (cat) => {
+  noticiasActiveCategory = cat || 'Todas';
+  renderNoticiasFullView();
+};
+
 window.openNoticiaModal = (id) => openNoticiaModalById(id);
 window.closeNoticiaModal = () => closeNoticiaModal();
+
+window.stepNoticiaModal = (delta) => {
+  if (!noticiasModalCurrentId || allNoticias.length === 0) return;
+  const idx = allNoticias.findIndex(n => n.id === noticiasModalCurrentId);
+  const nextIdx = idx + delta;
+  if (nextIdx >= 0 && nextIdx < allNoticias.length) {
+    openNoticiaModalById(allNoticias[nextIdx].id);
+  }
+};
+
+window.shareCurrentNoticia = () => {
+  const item = allNoticias.find(n => n.id === noticiasModalCurrentId);
+  if (!item) return;
+  shareContent({
+    title: item.titulo,
+    text: `📰 *${item.titulo}*\n${item.resumen || ''}`
+  });
+};
+
+window.shareFarmaciaTurno = () => {
+  if (!latestFarmaciaTurno) return;
+  const f = latestFarmaciaTurno;
+  const lines = [
+    `💊 *Farmacia de Turno Hoy en Junín de los Andes*`,
+    `🏥 ${f.nombre}`,
+    `📍 ${f.direccion || 'Junín de los Andes'}`,
+    `⏰ Turno: 08:30 AM a 08:30 AM`
+  ];
+  if (f.telefono) lines.push(`📞 Tel: ${f.telefono}`);
+  shareContent({ title: 'Farmacia de Turno · InfoJunín', text: lines.join('\n') });
+};
+
+window.sharePasoFronterizo = () => {
+  if (!latestPaso) return;
+  const estado = computeEstadoPorHorario(latestPaso);
+  const lines = [
+    `🏔️ *Paso Mamuil Malal (Tromen)*`,
+    `Estado actual: *${estado}*`,
+    latestPaso.detalle ? latestPaso.detalle.split(/\r?\n/).slice(0, 3).join('\n') : ''
+  ].filter(Boolean);
+  shareContent({ title: 'Paso Mamuil Malal · InfoJunín', text: lines.join('\n') });
+};
 
 window.noticiasCarouselStep = (delta) => {
   const total = Math.min(5, allNoticias.length);

@@ -130,6 +130,8 @@
           </div>
         </div>
 
+        <div id="noticias-cat-filters" class="noticias-cat-filters" role="tablist" aria-label="Filtrar noticias por categoría"></div>
+
         <div id="noticias-full-list" class="noticias-grid">
           <div class="skeleton-box" style="height:180px;"></div>
           <div class="skeleton-box" style="height:180px;"></div>
@@ -166,6 +168,9 @@
         <div id="hero-turno-farmacias">
           <div class="card card-turno-hero skeleton-box"></div>
         </div>
+
+        <!-- Próximo turno (mañana) -->
+        <div id="hero-turno-manana" style="margin-top:12px;"></div>
 
         <div style="margin: 24px 0 12px 0;">
           <h3 style="font-size: 17px; font-weight:800;">Todas las Farmacias de Junín</h3>
@@ -316,6 +321,11 @@
         <!-- Formulario principal de reporte anónimo -->
         <div id="incidencia-form-card" class="card incidencia-form-card">
           <form id="form-incidencia" novalidate>
+            <div class="inc-step-head">
+              <span class="inc-step-num">1</span>
+              <span class="inc-step-title">¿Qué pasó?</span>
+            </div>
+
             <!-- Categoría rápida -->
             <div class="inc-field-group">
               <label class="inc-label">Tipo de incidencia</label>
@@ -334,6 +344,13 @@
                 placeholder="Ej: Bache profundo cruce de calles La Salle y Coronel Suárez"
               ></textarea>
               <p class="inc-helper">En una sola frase, contanos qué pasó y dónde está el problema.</p>
+            </div>
+
+            <hr class="inc-divider">
+
+            <div class="inc-step-head">
+              <span class="inc-step-num">2</span>
+              <span class="inc-step-title">Foto de evidencia</span>
             </div>
 
             <!-- Foto de la incidencia (Cámara o Galería) -->
@@ -377,6 +394,11 @@
             </div>
 
             <hr class="inc-divider">
+
+            <div class="inc-step-head">
+              <span class="inc-step-num">3</span>
+              <span class="inc-step-title">¿Dónde ocurrió?</span>
+            </div>
 
             <!-- Ubicación: Dirección escrita O Ubicación actual -->
             <div class="inc-field-group">
@@ -487,6 +509,20 @@
             </div>
           </button>
         </div>
+
+        <!-- Banner guiado para instalar la app en el celular (PWA) -->
+        <div id="pwa-install-card" class="card pwa-install-card" style="display:none;"></div>
+
+        <!-- Acerca de InfoJunín -->
+        <div class="card about-infojunin-card">
+          <div class="about-infojunin-head">
+            <strong>🏔️ InfoJunín · App Vecinal</strong>
+            <span class="about-version-pill">Junín de los Andes</span>
+          </div>
+          <p class="about-infojunin-desc">
+            Información esencial de nuestra ciudad en tiempo real: farmacias de turno, clima, paso fronterizo, colectivo urbano, noticias locales, radios y servicios.
+          </p>
+        </div>
       </section>
 
       <!-- ================= SUB-VISTA SERVICIOS: ¿DÓNDE COMER? ================= -->
@@ -581,7 +617,10 @@
           </div>
         </div>
       </div>
-      <button id="player-btn-toggle" class="player-btn-play" aria-label="Reproducir o pausar">▶</button>
+      <div class="player-controls-group">
+        <button id="player-btn-toggle" class="player-btn-play" aria-label="Reproducir o pausar">▶</button>
+        <button id="player-btn-close" class="player-btn-close" aria-label="Cerrar reproductor" title="Cerrar reproductor">✕</button>
+      </div>
     </div>
 
     <!-- Barra de Navegación Inferior (5 Tabs con Incidencias en el centro) -->
@@ -673,7 +712,14 @@
         <h3 id="noticia-modal-title" class="noticia-modal-title"></h3>
         <div id="noticia-modal-paragraphs" class="noticia-modal-paragraphs"></div>
         <div class="noticia-modal-footer">
-          <button type="button" class="btn-back-inicio" onclick="window.closeNoticiaModal()">← Cerrar nota</button>
+          <div class="noticia-modal-nav">
+            <button type="button" id="btn-noticia-prev" class="btn-back-inicio" onclick="window.stepNoticiaModal(-1)">← Anterior</button>
+            <button type="button" id="btn-noticia-next" class="btn-back-inicio" onclick="window.stepNoticiaModal(1)">Siguiente →</button>
+          </div>
+          <div class="noticia-modal-actions">
+            <button type="button" id="btn-noticia-share" class="btn-share-pill" onclick="window.shareCurrentNoticia()">📤 Compartir</button>
+            <button type="button" class="btn-back-inicio" onclick="window.closeNoticiaModal()">Cerrar</button>
+          </div>
         </div>
       </div>
     </article>

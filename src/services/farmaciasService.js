@@ -55,5 +55,39 @@ export const farmaciasService = {
       const cached = storageService.getCache(CACHE_TODAS_KEY) || [];
       return { data: cached, fromCache: true };
     }
+  },
+
+  /**
+   * Obtiene el próximo turno programado (farmacia de turno de mañana).
+   */
+  async getTurnoManana(fechaFinActual = null) {
+    try {
+      const refIso = fechaFinActual || new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+      const { data, error } = await supabase
+        .from('farmacias_turnos')
+        .select('fecha_inicio, fecha_fin, notas, farmacias(nombre, direccion, telefono, whatsapp, google_maps_url)')
+        .gte('fecha_inicio', refIso)
+        .order('fecha_inicio', { ascending: true })
+        .limit(1);
+
+      if (error) throw error;
+      const row = Array.isArray(data) && data.length > 0 ? data[0] : null;
+      if (!row || !row.farmacias) return { data: null };
+
+      return {
+        data: {
+          nombre: row.farmacias.nombre,
+          direccion: row.farmacias.direccion,
+          telefono: row.farmacias.telefono,
+          whatsapp: row.farmacias.whatsapp,
+          google_maps_url: row.farmacias.google_maps_url,
+          fecha_inicio: row.fecha_inicio,
+          fecha_fin: row.fecha_fin,
+          notas: row.notas || null
+        }
+      };
+    } catch (_) {
+      return { data: null };
+    }
   }
 };
