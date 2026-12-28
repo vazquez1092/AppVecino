@@ -7,7 +7,7 @@
 import { supabase } from '../api/supabaseClient.js';
 import { storageService } from './storageService.js';
 
-const CACHE_KEY = 'noticias_junin_latest10';
+const CACHE_KEY = 'noticias_junin_latest10_v2';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const MAX_STORED_NOTICIAS = 10;
 
@@ -26,22 +26,26 @@ async function fetchManualNoticias() {
     if (!supabase) return [];
     const { data, error } = await supabase
       .from('noticias_locales')
-      .select('id, titulo, resumen, fuente, imagen_url, enlace_url, created_at')
+      .select('id, titulo, resumen, imagen_url, enlace_url, created_at')
       .order('created_at', { ascending: false })
       .limit(MAX_STORED_NOTICIAS);
 
     if (error || !Array.isArray(data)) return [];
 
-    return data.map(row => ({
-      id: `manual-${row.id}`,
-      titulo: String(row.titulo || '').trim(),
-      resumen: String(row.resumen || '').trim(),
-      fuente: String(row.fuente || 'InfoJunín').trim(),
-      fecha: row.created_at || new Date().toISOString(),
-      imagen: row.imagen_url || null,
-      url: row.enlace_url || null,
-      origen: 'manual'
-    })).filter(n => n.titulo);
+    return data.map(row => {
+      const resumen = String(row.resumen || '').trim();
+      return {
+        id: `manual-${row.id}`,
+        titulo: String(row.titulo || '').trim(),
+        resumen,
+        cuerpo: resumen ? [resumen] : [],
+        categoria: 'Actualidad Local',
+        fecha: row.created_at || new Date().toISOString(),
+        imagen: row.imagen_url || null,
+        url: row.enlace_url || null,
+        origen: 'manual'
+      };
+    }).filter(n => n.titulo);
   } catch (_) {
     return [];
   }

@@ -2624,12 +2624,15 @@ function formatNoticiaFecha(isoStr) {
   });
 }
 
-function getNoticiaFuenteBadgeClass(fuente = '', origen = 'auto') {
-  const f = String(fuente).toLowerCase();
-  if (f.includes('instagram')) return 'is-ig';
-  if (f.includes('facebook')) return 'is-fb';
-  if (origen === 'manual') return 'is-local';
-  return 'is-press';
+function getNoticiaCategoriaClass(categoria = '') {
+  const c = String(categoria).toLowerCase();
+  if (c.includes('salud')) return 'is-cat-salud';
+  if (c.includes('tránsito') || c.includes('transito') || c.includes('ruta')) return 'is-cat-transito';
+  if (c.includes('obras')) return 'is-cat-obras';
+  if (c.includes('turismo') || c.includes('cultura')) return 'is-cat-turismo';
+  if (c.includes('deport')) return 'is-cat-deportes';
+  if (c.includes('seguridad')) return 'is-cat-seguridad';
+  return 'is-cat-actualidad';
 }
 
 function startNoticiasCarouselAutoplay() {
@@ -2676,24 +2679,22 @@ function renderInicioNoticiasCarousel() {
 
   const slidesHtml = slides.map(item => {
     const fechaTxt = formatNoticiaFecha(item.fecha);
-    const badgeClass = getNoticiaFuenteBadgeClass(item.fuente, item.origen);
+    const categoria = item.categoria || 'Actualidad Local';
+    const catClass = getNoticiaCategoriaClass(categoria);
     const mediaHtml = item.imagen
-      ? `<img src="${escapeHtml(item.imagen)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
+      ? `<img src="${escapeHtml(item.imagen)}" alt="${escapeHtml(item.titulo)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
       : '';
-    const openAttrs = item.url
-      ? `href="${escapeHtml(item.url)}" target="_blank" rel="noopener"`
-      : `href="#noticias" onclick="event.preventDefault(); window.goToTab('noticias')"`;
 
     return `
       <article class="noticias-slide">
-        <a ${openAttrs} class="noticias-slide-link">
+        <a href="#noticia" class="noticias-slide-link" onclick="event.preventDefault(); window.openNoticiaModal('${escapeHtml(item.id)}')">
           <div class="noticias-slide-media ${item.imagen ? '' : 'is-fallback'}">
             ${mediaHtml}
             <span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>
           </div>
           <div class="noticias-slide-content">
             <div class="noticias-slide-meta">
-              <span class="noticia-fuente-badge ${badgeClass}">${escapeHtml(item.fuente || 'Junín')}</span>
+              <span class="noticia-cat-badge ${catClass}">${escapeHtml(categoria)}</span>
               <span class="noticia-fecha-txt">${escapeHtml(fechaTxt)}</span>
             </div>
             <h4 class="noticias-slide-title">${escapeHtml(item.titulo)}</h4>
@@ -2786,38 +2787,96 @@ function renderNoticiasFullView() {
 
   listEl.innerHTML = latest10.map(item => {
     const fechaTxt = formatNoticiaFecha(item.fecha);
-    const badgeClass = getNoticiaFuenteBadgeClass(item.fuente, item.origen);
+    const categoria = item.categoria || 'Actualidad Local';
+    const catClass = getNoticiaCategoriaClass(categoria);
     const mediaHtml = item.imagen
-      ? `<img src="${escapeHtml(item.imagen)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
+      ? `<img src="${escapeHtml(item.imagen)}" alt="${escapeHtml(item.titulo)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
       : '';
 
     return `
-      <article class="card noticia-full-card">
+      <article class="card noticia-full-card is-clickable" onclick="window.openNoticiaModal('${escapeHtml(item.id)}')">
         <div class="noticia-full-media ${item.imagen ? '' : 'is-fallback'}">
           ${mediaHtml}
           <span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>
         </div>
         <div class="noticia-full-body">
           <div class="noticias-slide-meta">
-            <span class="noticia-fuente-badge ${badgeClass}">${escapeHtml(item.fuente || 'Junín')}</span>
+            <span class="noticia-cat-badge ${catClass}">${escapeHtml(categoria)}</span>
             <span class="noticia-fecha-txt">${escapeHtml(fechaTxt)}</span>
           </div>
           <h3 class="noticia-full-title">${escapeHtml(item.titulo)}</h3>
           ${item.resumen ? `<p class="noticia-full-excerpt">${escapeHtml(item.resumen)}</p>` : ''}
-          ${item.url ? `
-            <div class="noticia-full-footer">
-              <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" class="noticia-open-link">
-                Leer nota completa ↗
-              </a>
-            </div>
-          ` : ''}
+          <div class="noticia-full-footer">
+            <button type="button" class="noticia-open-btn" onclick="event.stopPropagation(); window.openNoticiaModal('${escapeHtml(item.id)}')">
+              Leer nota →
+            </button>
+          </div>
         </div>
       </article>
     `;
   }).join('');
 }
 
+function openNoticiaModalById(id) {
+  const item = allNoticias.find(n => n.id === id);
+  const modal = document.getElementById('noticia-reader-modal');
+  if (!item || !modal) return;
+
+  const mediaEl = document.getElementById('noticia-modal-media');
+  const metaEl = document.getElementById('noticia-modal-meta');
+  const titleEl = document.getElementById('noticia-modal-title');
+  const bodyEl = document.getElementById('noticia-modal-paragraphs');
+
+  if (mediaEl) {
+    if (item.imagen) {
+      mediaEl.classList.remove('is-fallback');
+      mediaEl.innerHTML = `<img src="${escapeHtml(item.imagen)}" alt="${escapeHtml(item.titulo)}" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('is-fallback');this.remove();"><span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>`;
+    } else {
+      mediaEl.classList.add('is-fallback');
+      mediaEl.innerHTML = `<span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>`;
+    }
+  }
+
+  const categoria = item.categoria || 'Actualidad Local';
+  const catClass = getNoticiaCategoriaClass(categoria);
+  const fechaTxt = formatNoticiaFecha(item.fecha);
+  if (metaEl) {
+    metaEl.innerHTML = `
+      <span class="noticia-cat-badge ${catClass}">${escapeHtml(categoria)}</span>
+      <span class="noticia-fecha-txt">${escapeHtml(fechaTxt)}</span>
+    `;
+  }
+
+  if (titleEl) {
+    titleEl.textContent = item.titulo;
+  }
+
+  if (bodyEl) {
+    const paragraphs = Array.isArray(item.cuerpo) && item.cuerpo.length > 0
+      ? item.cuerpo
+      : (item.resumen ? [item.resumen] : []);
+    const extraSocialLink = item.origen === 'manual' && item.url
+      ? `<p style="margin-top:12px;"><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" class="noticia-open-link">Ver publicación original ↗</a></p>`
+      : '';
+    bodyEl.innerHTML = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('') + extraSocialLink;
+  }
+
+  noticiasCarouselPaused = true;
+  modal.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+}
+
+function closeNoticiaModal() {
+  const modal = document.getElementById('noticia-reader-modal');
+  if (modal) modal.style.display = 'none';
+  document.body.style.overflow = '';
+  noticiasCarouselPaused = false;
+}
+
 // --- Métodos accesibles desde onclick del HTML ---
+window.openNoticiaModal = (id) => openNoticiaModalById(id);
+window.closeNoticiaModal = () => closeNoticiaModal();
+
 window.noticiasCarouselStep = (delta) => {
   const total = Math.min(5, allNoticias.length);
   if (total <= 1) return;

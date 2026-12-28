@@ -663,6 +663,22 @@
     </div>
   </div>
 
+  <!-- Modal Lector de Noticia (redacción propia InfoJunín) -->
+  <div id="noticia-reader-modal" class="noticia-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="noticia-modal-title" style="display:none;" onclick="if(event.target===this) window.closeNoticiaModal()">
+    <article class="noticia-modal-card">
+      <button type="button" class="noticia-modal-close" onclick="window.closeNoticiaModal()" aria-label="Cerrar noticia">✕</button>
+      <div id="noticia-modal-media" class="noticia-modal-media"></div>
+      <div class="noticia-modal-body">
+        <div class="noticias-slide-meta" id="noticia-modal-meta"></div>
+        <h3 id="noticia-modal-title" class="noticia-modal-title"></h3>
+        <div id="noticia-modal-paragraphs" class="noticia-modal-paragraphs"></div>
+        <div class="noticia-modal-footer">
+          <button type="button" class="btn-back-inicio" onclick="window.closeNoticiaModal()">← Cerrar nota</button>
+        </div>
+      </div>
+    </article>
+  </div>
+
   <!-- Notificaciones flotantes in-app -->
   <div id="bus-toast-container" class="bus-toast-container" aria-live="assertive"></div>
 
