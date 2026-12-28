@@ -11,7 +11,8 @@ import {
   adminTelefonos,
   adminAvisos,
   adminFrontera,
-  adminIncidencias
+  adminIncidencias,
+  adminNoticias
 } from './services/adminService.js';
 
 import {
@@ -27,6 +28,7 @@ let radiosList = [];
 let telefonosList = [];
 let avisosList = [];
 let incidenciasList = [];
+let noticiasList = [];
 let pendingTurnosPreview = [];
 
 // ─── INICIALIZACIÓN Y AUTH ───────────────────────────────────────────────────
@@ -111,7 +113,8 @@ async function loadAllAdminData() {
     refreshTelefonos(),
     refreshAvisos(),
     refreshPasoFronterizo(),
-    refreshIncidencias()
+    refreshIncidencias(),
+    refreshNoticias()
   ]);
 }
 
@@ -568,6 +571,106 @@ function initForms() {
   if (btnRefreshInc) {
     btnRefreshInc.addEventListener('click', () => refreshIncidencias());
   }
+
+  // 11. Noticias Manuales / Redes Sociales
+  const formNoticia = document.getElementById('form-noticia');
+  const noticiaImgFile = document.getElementById('noticia-img-file');
+  const noticiaImgHint = document.getElementById('noticia-img-hint');
+  let pendingNoticiaDataUrl = null;
+
+  if (noticiaImgFile) {
+    noticiaImgFile.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) {
+        pendingNoticiaDataUrl = null;
+        if (noticiaImgHint) noticiaImgHint.textContent = '';
+        return;
+      }
+      try {
+        if (noticiaImgHint) noticiaImgHint.textContent = 'Optimizando imagen...';
+        pendingNoticiaDataUrl = await compressAdminImage(file);
+        const kb = Math.round((pendingNoticiaDataUrl.length * 3) / 4 / 1024);
+        if (noticiaImgHint) noticiaImgHint.textContent = `✅ Imagen lista (${kb} KB).`;
+      } catch (err) {
+        pendingNoticiaDataUrl = null;
+        if (noticiaImgHint) noticiaImgHint.textContent = `❌ No se pudo procesar la imagen: ${err.message}`;
+      }
+    });
+  }
+
+  if (formNoticia) {
+    formNoticia.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('btn-submit-noticia');
+      const titulo = document.getElementById('noticia-titulo').value.trim();
+      const fuente = document.getElementById('noticia-fuente').value;
+      const enlace_url = document.getElementById('noticia-url').value.trim() || null;
+      const imgUrlManual = document.getElementById('noticia-img-url').value.trim() || null;
+      const resumen = document.getElementById('noticia-resumen').value.trim() || null;
+
+      if (!titulo) return showToast('Ingresá un título para la noticia.', 'error');
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Publicando...';
+      }
+
+      const { error } = await adminNoticias.insert({
+        titulo,
+        fuente,
+        resumen,
+        enlace_url,
+        imagen_url: pendingNoticiaDataUrl || imgUrlManual
+      });
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Publicar Noticia';
+      }
+
+      if (error) {
+        return showToast(`❌ Error publicando noticia: ${error}`, 'error');
+      }
+
+      showToast('✅ Noticia publicada (se conservan siempre las últimas 10).');
+      formNoticia.reset();
+      pendingNoticiaDataUrl = null;
+      if (noticiaImgHint) noticiaImgHint.textContent = '';
+      refreshNoticias();
+    });
+  }
+
+  const btnRefreshNoticias = document.getElementById('btn-refresh-noticias-admin');
+  if (btnRefreshNoticias) {
+    btnRefreshNoticias.addEventListener('click', () => refreshNoticias());
+  }
+}
+
+function compressAdminImage(file, maxWidth = 960, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Error leyendo archivo'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Imagen no válida'));
+      img.onload = () => {
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxWidth) {
+          h = Math.round((h * maxWidth) / w);
+          w = maxWidth;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 // ─── INCIDENCIAS CIUDADANAS ──────────────────────────────────────────────────
@@ -658,3 +761,67 @@ window.deleteIncidencia = async (id) => {
   showToast('🗑️ Incidencia eliminada.');
   refreshIncidencias();
 };
+
+// ─── NOTICIAS MANUALES / REDES SOCIALES ──────────────────────────────────────
+
+async function refreshNoticias() {
+  const tbody = document.getElementById('tbody-noticias');
+  const hint = document.getElementById('noticias-admin-hint');
+  if (!tbody) return;
+
+  const { data, error } = await adminNoticias.getAll();
+  if (error) {
+    if (hint) {
+      hint.innerHTML = `⚠️ Para publicar noticias manuales de Facebook/Instagram primero ejecutá <code>supabase_noticias.sql</code> en el SQL Editor de Supabase. Las noticias automáticas de diarios ya funcionan en la app.`;
+    }
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Tabla pendiente de creación (${escapeAdminHtml(error)})</td></tr>`;
+    return;
+  }
+
+  noticiasList = data || [];
+  if (hint) {
+    hint.textContent = `${noticiasList.length} noticia(s) manual(es) cargada(s). Se mezclan automáticamente con las noticias de diarios y se muestran siempre las últimas 10.`;
+  }
+
+  if (noticiasList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--muted);">Todavía no cargaste noticias manuales de redes sociales.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = noticiasList.map(n => {
+    const fecha = n.created_at
+      ? new Date(n.created_at).toLocaleString('es-AR', { timeZone: 'America/Argentina/Buenos_Aires', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+      : '-';
+    const fotoHtml = n.imagen_url
+      ? `<img src="${escapeAdminHtml(n.imagen_url)}" alt="Foto" style="width:72px;height:50px;object-fit:cover;border-radius:6px;border:1px solid #E2E8F0;">`
+      : '<span style="color:var(--muted);font-size:12px;">Sin foto</span>';
+    const linkHtml = n.enlace_url
+      ? `<div style="margin-top:3px;"><a href="${escapeAdminHtml(n.enlace_url)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--primary);font-weight:700;">Ver publicación ↗</a></div>`
+      : '';
+
+    return `
+      <tr>
+        <td><small style="color:var(--muted);">${escapeAdminHtml(fecha)} hs</small></td>
+        <td>${fotoHtml}</td>
+        <td>
+          <div style="font-weight:700;">${escapeAdminHtml(n.titulo)}</div>
+          ${n.resumen ? `<div style="font-size:12px;color:var(--muted);margin-top:2px;">${escapeAdminHtml(n.resumen)}</div>` : ''}
+          ${linkHtml}
+        </td>
+        <td><span class="badge badge-green">${escapeAdminHtml(n.fuente || 'InfoJunín')}</span></td>
+        <td>
+          <button type="button" class="btn btn-danger" style="padding:5px 10px;font-size:12px;" onclick="window.deleteNoticia('${escapeAdminHtml(n.id)}')">Eliminar</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.deleteNoticia = async (id) => {
+  if (!confirm('¿Eliminar esta noticia?')) return;
+  const { error } = await adminNoticias.delete(id);
+  if (error) return showToast(`❌ Error eliminando: ${error}`, 'error');
+  showToast('🗑️ Noticia eliminada.');
+  refreshNoticias();
+};
+

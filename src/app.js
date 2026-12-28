@@ -20,6 +20,7 @@ import {
 } from './services/transporteService.js';
 import { busNotificationService } from './services/busNotificationService.js';
 import { incidenciasService, compressImageFile, INCIDENCIA_CATEGORIAS } from './services/incidenciasService.js';
+import { noticiasService } from './services/noticiasService.js';
 import { audioPlayerService, PlayerState } from './services/audioPlayerService.js';
 
 // --- Estado global reactivo en memoria ---
@@ -37,6 +38,12 @@ let selectedEstadiaRubro = 'Todos';
 let searchEstadiaQuery = '';
 let latestClima = null;
 let latestPaso = null;
+
+// Estado de Noticias (siempre máximo 10 guardadas, 5 en carrusel)
+let allNoticias = [];
+let noticiasCarouselIdx = 0;
+let noticiasCarouselTimer = null;
+let noticiasCarouselPaused = false;
 
 // Estado de Colectivo Urbano
 let transporteData = null;
@@ -150,7 +157,7 @@ function getParentNavTarget(tabId) {
   if (tabId === 'donde-comer' || tabId === 'estadia' || tabId === 'telefonos') {
     return 'servicios';
   }
-  if (tabId === 'farmacias') {
+  if (tabId === 'farmacias' || tabId === 'noticias') {
     return 'inicio';
   }
   return tabId;
@@ -254,7 +261,8 @@ function initAudioPlayerSubscriber() {
 
 // 4. Carga de datos mediante servicios
 async function loadAllData() {
-  // Carga no bloqueante de ¿Dónde comer? y Estadía
+  // Carga no bloqueante de Noticias, ¿Dónde comer? y Estadía
+  loadNoticias();
   loadDondeComer();
   loadEstadia();
 
@@ -2573,7 +2581,257 @@ function renderIncidenciaHistory() {
   }).join('');
 }
 
+// --- RENDERIZADO: Carrusel de Últimas 5 Noticias + Vista Últimas 10 Noticias ---
+async function loadNoticias(forceRefresh = false) {
+  const refreshBtn = document.getElementById('btn-refresh-noticias');
+  if (refreshBtn && !refreshBtn.dataset.bound) {
+    refreshBtn.dataset.bound = 'true';
+    refreshBtn.addEventListener('click', async () => {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = '⏳ Actualizando...';
+      await loadNoticias(true);
+      refreshBtn.disabled = false;
+      refreshBtn.textContent = '🔄 Actualizar';
+    });
+  }
+
+  const { data } = await noticiasService.getNoticias(forceRefresh);
+  // Mantener siempre un máximo estricto de 10 noticias (se descartan las más viejas)
+  allNoticias = Array.isArray(data) ? data.slice(0, 10) : [];
+  noticiasCarouselIdx = 0;
+
+  renderInicioNoticiasCarousel();
+  renderNoticiasFullView();
+}
+
+function formatNoticiaFecha(isoStr) {
+  if (!isoStr) return 'Reciente';
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return 'Reciente';
+  const now = new Date();
+  const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000);
+  if (diffMin >= 0 && diffMin < 60) {
+    return diffMin <= 1 ? 'Hace instantes' : `Hace ${diffMin} min`;
+  }
+  const diffHrs = Math.floor(diffMin / 60);
+  if (diffHrs >= 1 && diffHrs < 24) {
+    return `Hace ${diffHrs} h`;
+  }
+  return d.toLocaleDateString('es-AR', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    day: 'numeric',
+    month: 'short'
+  });
+}
+
+function getNoticiaFuenteBadgeClass(fuente = '', origen = 'auto') {
+  const f = String(fuente).toLowerCase();
+  if (f.includes('instagram')) return 'is-ig';
+  if (f.includes('facebook')) return 'is-fb';
+  if (origen === 'manual') return 'is-local';
+  return 'is-press';
+}
+
+function startNoticiasCarouselAutoplay() {
+  if (noticiasCarouselTimer) {
+    clearInterval(noticiasCarouselTimer);
+    noticiasCarouselTimer = null;
+  }
+  const totalSlides = Math.min(5, allNoticias.length);
+  if (totalSlides <= 1) return;
+
+  noticiasCarouselTimer = setInterval(() => {
+    if (noticiasCarouselPaused || currentTab !== 'inicio') return;
+    noticiasCarouselIdx = (noticiasCarouselIdx + 1) % totalSlides;
+    updateNoticiasCarouselSlide();
+  }, 6000);
+}
+
+function updateNoticiasCarouselSlide() {
+  const track = document.getElementById('noticias-carousel-track');
+  const slides = allNoticias.slice(0, 5);
+  if (!track || slides.length === 0) return;
+
+  track.style.transform = `translateX(-${noticiasCarouselIdx * 100}%)`;
+  document.querySelectorAll('.noticias-dot').forEach((dot, idx) => {
+    dot.classList.toggle('active', idx === noticiasCarouselIdx);
+    dot.setAttribute('aria-selected', idx === noticiasCarouselIdx ? 'true' : 'false');
+  });
+
+  const counterEl = document.getElementById('noticias-slide-counter');
+  if (counterEl) {
+    counterEl.textContent = `${noticiasCarouselIdx + 1} / ${slides.length}`;
+  }
+}
+
+function renderInicioNoticiasCarousel() {
+  const container = document.getElementById('inicio-noticias-carousel');
+  if (!container) return;
+
+  const slides = allNoticias.slice(0, 5);
+  if (slides.length === 0) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const slidesHtml = slides.map(item => {
+    const fechaTxt = formatNoticiaFecha(item.fecha);
+    const badgeClass = getNoticiaFuenteBadgeClass(item.fuente, item.origen);
+    const mediaHtml = item.imagen
+      ? `<img src="${escapeHtml(item.imagen)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
+      : '';
+    const openAttrs = item.url
+      ? `href="${escapeHtml(item.url)}" target="_blank" rel="noopener"`
+      : `href="#noticias" onclick="event.preventDefault(); window.goToTab('noticias')"`;
+
+    return `
+      <article class="noticias-slide">
+        <a ${openAttrs} class="noticias-slide-link">
+          <div class="noticias-slide-media ${item.imagen ? '' : 'is-fallback'}">
+            ${mediaHtml}
+            <span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>
+          </div>
+          <div class="noticias-slide-content">
+            <div class="noticias-slide-meta">
+              <span class="noticia-fuente-badge ${badgeClass}">${escapeHtml(item.fuente || 'Junín')}</span>
+              <span class="noticia-fecha-txt">${escapeHtml(fechaTxt)}</span>
+            </div>
+            <h4 class="noticias-slide-title">${escapeHtml(item.titulo)}</h4>
+            ${item.resumen ? `<p class="noticias-slide-excerpt">${escapeHtml(item.resumen)}</p>` : ''}
+          </div>
+        </a>
+      </article>
+    `;
+  }).join('');
+
+  const dotsHtml = slides.map((_, idx) => `
+    <button
+      type="button"
+      class="noticias-dot ${idx === noticiasCarouselIdx ? 'active' : ''}"
+      aria-label="Ir a noticia ${idx + 1}"
+      aria-selected="${idx === noticiasCarouselIdx ? 'true' : 'false'}"
+      onclick="window.noticiasCarouselGo(${idx})"
+    ></button>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="card noticias-carousel-card" id="noticias-carousel-box">
+      <div class="noticias-carousel-head">
+        <div class="noticias-carousel-heading">
+          <span class="noticias-kicker">📰 Últimas noticias · Junín de los Andes</span>
+        </div>
+        <button type="button" class="noticias-readmore-btn" onclick="window.goToTab('noticias')">
+          Leer más →
+        </button>
+      </div>
+
+      <div class="noticias-carousel-viewport" id="noticias-carousel-viewport">
+        <div class="noticias-carousel-track" id="noticias-carousel-track">
+          ${slidesHtml}
+        </div>
+      </div>
+
+      <div class="noticias-carousel-footer">
+        <div class="noticias-dots" role="tablist" aria-label="Navegar noticias">
+          ${dotsHtml}
+        </div>
+        <div class="noticias-nav-controls">
+          <span id="noticias-slide-counter" class="noticias-slide-counter">1 / ${slides.length}</span>
+          <button type="button" class="noticias-arrow-btn" onclick="window.noticiasCarouselStep(-1)" aria-label="Noticia anterior">‹</button>
+          <button type="button" class="noticias-arrow-btn" onclick="window.noticiasCarouselStep(1)" aria-label="Noticia siguiente">›</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const box = document.getElementById('noticias-carousel-box');
+  if (box) {
+    box.addEventListener('mouseenter', () => { noticiasCarouselPaused = true; });
+    box.addEventListener('mouseleave', () => { noticiasCarouselPaused = false; });
+
+    // Soporte táctil (swipe izquierda / derecha en celular)
+    let touchStartX = 0;
+    box.addEventListener('touchstart', (e) => {
+      touchStartX = e.touches?.[0]?.clientX || 0;
+      noticiasCarouselPaused = true;
+    }, { passive: true });
+    box.addEventListener('touchend', (e) => {
+      const endX = e.changedTouches?.[0]?.clientX || 0;
+      const diff = touchStartX - endX;
+      if (Math.abs(diff) > 40) {
+        window.noticiasCarouselStep(diff > 0 ? 1 : -1);
+      }
+      setTimeout(() => { noticiasCarouselPaused = false; }, 3500);
+    }, { passive: true });
+  }
+
+  updateNoticiasCarouselSlide();
+  startNoticiasCarouselAutoplay();
+}
+
+function renderNoticiasFullView() {
+  const listEl = document.getElementById('noticias-full-list');
+  const pillEl = document.getElementById('noticias-count-pill');
+  if (!listEl) return;
+
+  const latest10 = allNoticias.slice(0, 10);
+  if (pillEl) {
+    pillEl.textContent = `Últimas ${latest10.length} noticias`;
+  }
+
+  if (latest10.length === 0) {
+    listEl.innerHTML = `<p style="font-size:13px;color:var(--color-text-muted);padding:10px;">No se pudieron cargar las noticias en este momento. Probá tocando Actualizar.</p>`;
+    return;
+  }
+
+  listEl.innerHTML = latest10.map(item => {
+    const fechaTxt = formatNoticiaFecha(item.fecha);
+    const badgeClass = getNoticiaFuenteBadgeClass(item.fuente, item.origen);
+    const mediaHtml = item.imagen
+      ? `<img src="${escapeHtml(item.imagen)}" alt="" loading="lazy" onerror="this.parentElement.classList.add('is-fallback');this.remove();">`
+      : '';
+
+    return `
+      <article class="card noticia-full-card">
+        <div class="noticia-full-media ${item.imagen ? '' : 'is-fallback'}">
+          ${mediaHtml}
+          <span class="noticias-media-fallback-icon" aria-hidden="true">📰</span>
+        </div>
+        <div class="noticia-full-body">
+          <div class="noticias-slide-meta">
+            <span class="noticia-fuente-badge ${badgeClass}">${escapeHtml(item.fuente || 'Junín')}</span>
+            <span class="noticia-fecha-txt">${escapeHtml(fechaTxt)}</span>
+          </div>
+          <h3 class="noticia-full-title">${escapeHtml(item.titulo)}</h3>
+          ${item.resumen ? `<p class="noticia-full-excerpt">${escapeHtml(item.resumen)}</p>` : ''}
+          ${item.url ? `
+            <div class="noticia-full-footer">
+              <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener" class="noticia-open-link">
+                Leer nota completa ↗
+              </a>
+            </div>
+          ` : ''}
+        </div>
+      </article>
+    `;
+  }).join('');
+}
+
 // --- Métodos accesibles desde onclick del HTML ---
+window.noticiasCarouselStep = (delta) => {
+  const total = Math.min(5, allNoticias.length);
+  if (total <= 1) return;
+  noticiasCarouselIdx = (noticiasCarouselIdx + delta + total) % total;
+  updateNoticiasCarouselSlide();
+};
+
+window.noticiasCarouselGo = (idx) => {
+  const total = Math.min(5, allNoticias.length);
+  if (idx < 0 || idx >= total) return;
+  noticiasCarouselIdx = idx;
+  updateNoticiasCarouselSlide();
+};
+
 window.clearIncidenciaGps = () => {
   incGpsCoords = null;
   renderIncidenciaGpsStatus('idle');

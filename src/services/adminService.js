@@ -384,3 +384,64 @@ export const adminIncidencias = {
     }
   }
 };
+
+// ─── NOTICIAS LOCALES / REDES SOCIALES (MODO HÍBRIDO) ────────────────────────
+
+export const adminNoticias = {
+  async getAll() {
+    try {
+      const { data, error } = await supabase
+        .from('noticias_locales')
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      return { data: data || [], error: null };
+    } catch (err) {
+      return { data: [], error: err.message };
+    }
+  },
+
+  async insert(noticia) {
+    try {
+      const { data, error } = await supabase
+        .from('noticias_locales')
+        .insert({
+          titulo: noticia.titulo,
+          resumen: noticia.resumen || null,
+          fuente: noticia.fuente || 'InfoJunín',
+          imagen_url: noticia.imagen_url || null,
+          enlace_url: noticia.enlace_url || null
+        })
+        .select()
+        .single();
+      if (error) throw error;
+
+      // Mantener solo las últimas 10 noticias manuales (borra las más viejas automáticamente)
+      const { data: allRows } = await supabase
+        .from('noticias_locales')
+        .select('id')
+        .order('created_at', { ascending: false });
+
+      if (Array.isArray(allRows) && allRows.length > 10) {
+        const idsToDelete = allRows.slice(10).map(r => r.id);
+        await supabase.from('noticias_locales').delete().in('id', idsToDelete);
+      }
+
+      return { data, error: null };
+    } catch (err) {
+      return { data: null, error: err.message };
+    }
+  },
+
+  async delete(id) {
+    try {
+      const { error } = await supabase.from('noticias_locales').delete().eq('id', id);
+      if (error) throw error;
+      return { error: null };
+    } catch (err) {
+      return { error: err.message };
+    }
+  }
+};
+

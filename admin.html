@@ -71,6 +71,7 @@
         <button class="tab-btn" data-tab="radios">📻 Radios</button>
         <button class="tab-btn" data-tab="telefonos">☎️ Teléfonos</button>
         <button class="tab-btn" data-tab="avisos">📢 Avisos</button>
+        <button class="tab-btn" data-tab="noticias">📰 Noticias</button>
         <button class="tab-btn" data-tab="incidencias">📣 Incidencias</button>
       </div>
 
@@ -320,7 +321,80 @@
         </div>
       </section>
 
-      <!-- ================= TAB 6: INCIDENCIAS ================= -->
+      <!-- ================= TAB 6: NOTICIAS (MODO HÍBRIDO) ================= -->
+      <section id="tab-noticias" class="tab-panel">
+        <div class="panel-card">
+          <h2>📰 Publicar Noticia Destacada / Redes Sociales</h2>
+          <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">
+            Las noticias de diarios locales y regionales se cargan <strong>automáticamente</strong>. Desde acá podés sumar publicaciones de <strong>Facebook, Instagram o novedades locales</strong> (siempre se conservan las últimas 10 más recientes).
+          </p>
+          <form id="form-noticia">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="noticia-titulo">Título *</label>
+                <input type="text" id="noticia-titulo" required maxlength="140" placeholder="Ej. Corte programado de agua en Barrio Primeros Pobladores">
+              </div>
+              <div class="form-group">
+                <label for="noticia-fuente">Fuente / Red Social *</label>
+                <select id="noticia-fuente" required>
+                  <option value="Facebook">Facebook</option>
+                  <option value="Instagram">Instagram</option>
+                  <option value="InfoJunín">InfoJunín</option>
+                  <option value="Radio Local">Radio Local</option>
+                  <option value="Prensa Local">Prensa Local</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="noticia-url">Link a la publicación (opcional)</label>
+                <input type="url" id="noticia-url" placeholder="https://www.instagram.com/p/... o https://www.facebook.com/...">
+              </div>
+              <div class="form-group">
+                <label for="noticia-img-url">URL de imagen (opcional)</label>
+                <input type="url" id="noticia-img-url" placeholder="https://...">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="noticia-img-file">O subí una foto / captura desde tu celular o PC (opcional)</label>
+              <input type="file" id="noticia-img-file" accept="image/*">
+              <small id="noticia-img-hint" style="display:block; margin-top:4px; color:var(--muted);"></small>
+            </div>
+
+            <div class="form-group">
+              <label for="noticia-resumen">Resumen corto (opcional)</label>
+              <textarea id="noticia-resumen" rows="3" maxlength="320" placeholder="Breve descripción que verán los vecinos en el carrusel y en la sección Noticias..."></textarea>
+            </div>
+
+            <button type="submit" id="btn-submit-noticia" class="btn btn-primary">Publicar Noticia</button>
+          </form>
+        </div>
+
+        <div class="panel-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">
+            <h2 style="margin-bottom:0;">Noticias Manuales / Redes Publicadas (máx. 10)</h2>
+            <button type="button" id="btn-refresh-noticias-admin" class="btn btn-secondary">🔄 Actualizar</button>
+          </div>
+          <p id="noticias-admin-hint" style="font-size:13px; color:var(--muted); margin-bottom:12px;">
+            Cargando noticias...
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Foto</th>
+                  <th>Noticia</th>
+                  <th>Fuente</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-noticias"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 7: INCIDENCIAS ================= -->
       <section id="tab-incidencias" class="tab-panel">
         <div class="panel-card">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;">

@@ -55,6 +55,11 @@
           <p class="view-desc">Información esencial de Junín de los Andes para hoy.</p>
         </div>
 
+        <!-- Carrusel de Últimas 5 Noticias (ancho completo = Farmacia + Clima en web, 1 tarjeta en móvil) -->
+        <div id="inicio-noticias-carousel" class="inicio-noticias-slot" aria-label="Últimas noticias de Junín de los Andes">
+          <div class="card noticias-carousel-card skeleton-box" style="min-height:152px;"></div>
+        </div>
+
         <!-- Fila 1: Farmacia de Turno (izquierda) + Clima (derecha) -->
         <div class="inicio-row inicio-row-top">
           <div id="hero-turno-inicio" class="inicio-slot">
@@ -108,6 +113,26 @@
             <span style="font-size:12px; color:var(--color-text-muted);">Acceso rápido</span>
           </div>
           <div id="inicio-fav-radios" class="cards-grid-2"></div>
+        </div>
+      </section>
+
+      <!-- ================= VISTA: ÚLTIMAS 10 NOTICIAS (acceso desde "Leer más") ================= -->
+      <section id="view-noticias" class="view-section">
+        <div class="view-header view-header-row">
+          <div>
+            <h2 class="view-title">Noticias de Junín 📰</h2>
+            <p class="view-desc">Las últimas 10 noticias locales y regionales actualizadas automáticamente.</p>
+          </div>
+          <div class="subview-header-actions">
+            <span id="noticias-count-pill" class="view-count-pill">Últimas 10</span>
+            <button type="button" id="btn-refresh-noticias" class="btn-back-inicio">🔄 Actualizar</button>
+            <button type="button" class="btn-back-inicio" onclick="window.goToTab('inicio')">← Volver a Inicio</button>
+          </div>
+        </div>
+
+        <div id="noticias-full-list" class="noticias-grid">
+          <div class="skeleton-box" style="height:180px;"></div>
+          <div class="skeleton-box" style="height:180px;"></div>
         </div>
       </section>
 
