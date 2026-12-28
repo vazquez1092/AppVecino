@@ -4706,4 +4706,59 @@ body {
   line-height: 1.45;
 }
 
+/* Cartel de advertencia previo al envío de Incidencias */
+.inc-warning-box {
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  border-left: 5px solid #D97706;
+  border-radius: 12px;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+}
+
+.inc-warning-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  color: #92400E;
+  margin-bottom: 6px;
+}
+
+.inc-warning-text {
+  margin: 0 0 7px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #78350F;
+}
+
+.inc-warning-calls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.inc-warning-call-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: var(--radius-full);
+  background: #FFFFFF;
+  border: 1px solid #FCA5A5;
+  color: #B91C1C;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.inc-warning-call-btn:hover {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #FFFFFF;
+}
+
+
 
