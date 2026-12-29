@@ -2647,6 +2647,8 @@ function renderIncidenciaHistory() {
 }
 
 // --- RENDERIZADO: Carrusel de Últimas 5 Noticias + Vista Últimas 10 Noticias ---
+let noticiasAutoRefreshStarted = false;
+
 async function loadNoticias(forceRefresh = false) {
   const refreshBtn = document.getElementById('btn-refresh-noticias');
   if (refreshBtn && !refreshBtn.dataset.bound) {
@@ -2658,6 +2660,15 @@ async function loadNoticias(forceRefresh = false) {
       refreshBtn.disabled = false;
       refreshBtn.textContent = '🔄 Actualizar';
     });
+  }
+
+  if (!noticiasAutoRefreshStarted) {
+    noticiasAutoRefreshStarted = true;
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadNoticias(true);
+      }
+    }, 10 * 60 * 1000);
   }
 
   const { data } = await noticiasService.getNoticias(forceRefresh);

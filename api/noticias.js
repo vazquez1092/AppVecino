@@ -11,7 +11,7 @@ const MAX_NOTICIAS = 10;
 
 const RIONEGRO_TAG_URL = 'https://www.rionegro.com.ar/wp-json/wp/v2/posts?tags=147&per_page=12&_embed';
 const JUNIN_GOB_URL = 'https://junindelosandes.gob.ar/noticias';
-const REALIDAD_SM_URL = 'https://realidadsm.com/wp-json/wp/v2/posts?search=Junin+de+los+Andes&per_page=10&_embed';
+const REALIDAD_SM_URL = 'https://realidadsm.com/wp-json/wp/v2/posts?search=Jun%C3%ADn&orderby=date&order=desc&per_page=12&_embed';
 const MEJOR_INFORMADO_RSS = 'https://www.mejorinformado.com/rss/feed.html?r=1';
 const LMN_NEUQUEN_RSS = 'https://www.lmneuquen.com/rss/neuquen.xml';
 
@@ -551,7 +551,7 @@ async function fetchRssWithPhoto(url, prefix) {
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 's-maxage=900, stale-while-revalidate=1800');
+  res.setHeader('Cache-Control', 's-maxage=300, stale-while-revalidate=600');
 
   try {
     const results = await Promise.allSettled([

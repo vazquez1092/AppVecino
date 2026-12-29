@@ -8,7 +8,7 @@ import { supabase } from '../api/supabaseClient.js';
 import { storageService } from './storageService.js';
 
 const CACHE_KEY = 'noticias_junin_latest10_v2';
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos
 const MAX_STORED_NOTICIAS = 10;
 
 function normalizeKey(str = '') {
