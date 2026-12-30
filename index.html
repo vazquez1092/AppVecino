@@ -721,6 +721,40 @@
     </div>
   </div>
 
+  <!-- Mapa 3D Isométrico en Vivo por Coche (Coche A / Coche B) -->
+  <div id="bus-3d-overlay" class="bus3d-overlay" role="dialog" aria-modal="true" aria-label="Mapa 3D en vivo del colectivo" style="display:none;">
+    <div class="bus3d-shell">
+      <div class="bus3d-topbar">
+        <div class="bus3d-switcher">
+          <button type="button" id="btn-bus3d-ida" class="bus3d-switch-btn" onclick="window.switchBus3DDirection('ida')">
+            🚌 Ida · Coche B
+          </button>
+          <button type="button" id="btn-bus3d-vuelta" class="bus3d-switch-btn" onclick="window.switchBus3DDirection('vuelta')">
+            🚌 Vuelta · Coche A
+          </button>
+        </div>
+        <div class="bus3d-top-actions">
+          <button type="button" class="bus3d-action-btn" onclick="window.recenterBus3DMap()" title="Centrar en el coche">🎯 Centrar</button>
+          <button type="button" class="bus3d-action-btn is-close" onclick="window.closeBus3DMap()" aria-label="Cerrar mapa 3D">✕ Cerrar</button>
+        </div>
+      </div>
+
+      <div id="bus-3d-map" class="bus3d-map-canvas"></div>
+
+      <div id="bus-3d-hud" class="bus3d-hud">
+        <div class="bus3d-hud-row">
+          <div>
+            <span id="bus3d-hud-status" class="bus3d-hud-status">Cargando mapa 3D...</span>
+            <h3 id="bus3d-hud-title" class="bus3d-hud-title">Colectivo Urbano · Junín de los Andes</h3>
+          </div>
+          <div id="bus3d-hud-countdown" class="bus3d-hud-countdown">--:--</div>
+        </div>
+        <div id="bus3d-hud-stops" class="bus3d-hud-stops"></div>
+        <div class="bus3d-hud-note">📍 Vista 3D real de Junín de los Andes · Posición estimada según horario oficial</div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Lector de Noticia (redacción propia InfoJunín) -->
   <div id="noticia-reader-modal" class="noticia-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="noticia-modal-title" style="display:none;" onclick="if(event.target===this) window.closeNoticiaModal()">
     <article class="noticia-modal-card">

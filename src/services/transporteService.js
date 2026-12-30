@@ -545,6 +545,139 @@ export function getLiveBusTickerData(data) {
   return { ida, vuelta };
 }
 
+/**
+ * Calcula la posición estimada en tiempo real [lon, lat] del coche (Ida o Vuelta)
+ * interpolando entre las paradas reales de Junín de los Andes según el horario vigente.
+ */
+export function getBus3DTrackingData(data, direction = 'ida') {
+  if (!data?.servicios || !Array.isArray(data?.paradas) || data.paradas.length === 0) {
+    return null;
+  }
+
+  const argNow = getArgentinaNowWithSeconds();
+  const todayKey = argNow.isWeekend ? 'finde' : 'habiles';
+  const nextDayKey = getNextDayServiceKey('auto', argNow);
+
+  const findBestLeg = (serviceKey, nowSec) => {
+    const vueltas = data?.servicios?.[serviceKey]?.vueltas || [];
+    const puntosMap = data?.puntos || {};
+    const paradas = data.paradas;
+
+    let bestActive = null;
+    let bestUpcoming = null;
+
+    for (const vuelta of vueltas) {
+      const timeline = normalizeVueltaTimeline(vuelta);
+      const cocheLabel = formatCocheLabel(vuelta.coche) || (direction === 'ida' ? 'Coche B' : 'Coche A');
+
+      for (let i = 0; i < timeline.length - 1; i++) {
+        const from = timeline[i];
+        const to = timeline[i + 1];
+        if (from.depMin === null || to.arrMin === null) continue;
+        if (resolveLegDirection(from.punto, to.punto) !== direction) continue;
+
+        const depSec = from.depMin * 60;
+        const arrSec = to.arrMin * 60;
+        if (arrSec <= depSec) continue;
+
+        const kmFrom = PUNTO_KM[from.punto];
+        const kmTo = PUNTO_KM[to.punto];
+        const legStops = (kmFrom !== undefined && kmTo !== undefined)
+          ? filterStopsForLeg(paradas, kmFrom, kmTo, to.por).sort((a, b) =>
+              kmTo >= kmFrom ? a.km - b.km : b.km - a.km
+            )
+          : paradas.slice().sort((a, b) => (direction === 'ida' ? a.km - b.km : b.km - a.km));
+
+        const origenNombre = puntosMap[from.punto] || from.punto;
+        const destinoNombre = puntosMap[to.punto] || to.punto;
+
+        if (nowSec >= depSec && nowSec < arrSec && legStops.length >= 2) {
+          const frac = Math.min(1, Math.max(0, (nowSec - depSec) / (arrSec - depSec)));
+          const currentKm = kmFrom + frac * (kmTo - kmFrom);
+
+          let prevStop = legStops[0];
+          let nextStop = legStops[legStops.length - 1];
+          for (let s = 0; s < legStops.length - 1; s++) {
+            const a = legStops[s];
+            const b = legStops[s + 1];
+            const inSpan = kmTo >= kmFrom
+              ? (currentKm >= a.km && currentKm <= b.km)
+              : (currentKm <= a.km && currentKm >= b.km);
+            if (inSpan) {
+              prevStop = a;
+              nextStop = b;
+              break;
+            }
+          }
+
+          const spanKm = Math.abs(nextStop.km - prevStop.km);
+          const localFrac = spanKm > 0.001
+            ? Math.min(1, Math.max(0, Math.abs(currentKm - prevStop.km) / spanKm))
+            : 0;
+          const lat = prevStop.lat + localFrac * (nextStop.lat - prevStop.lat);
+          const lon = prevStop.lon + localFrac * (nextStop.lon - prevStop.lon);
+
+          const stopFrac = Math.abs(nextStop.km - kmFrom) / Math.max(0.01, Math.abs(kmTo - kmFrom));
+          const stopArrSec = depSec + stopFrac * (arrSec - depSec);
+          const remainingSec = Math.max(1, Math.round(stopArrSec - nowSec));
+
+          const cand = {
+            status: 'en_curso',
+            direction,
+            cocheLabel,
+            origenNombre,
+            destinoNombre,
+            prevStopName: prevStop.nombre,
+            nextStopName: nextStop.nombre,
+            horaSalida: from.horaSalida,
+            remainingSec,
+            countdown: formatLiveTickerCountdown(remainingSec, false),
+            progress: Math.round(frac * 100),
+            lat,
+            lon,
+            routeStops: legStops
+          };
+          if (!bestActive || cand.remainingSec < bestActive.remainingSec) {
+            bestActive = cand;
+          }
+        } else if (depSec > nowSec && legStops.length >= 1) {
+          const remainingSec = depSec - nowSec;
+          const startStop = legStops[0];
+          const cand = {
+            status: 'proximo',
+            direction,
+            cocheLabel,
+            origenNombre,
+            destinoNombre,
+            prevStopName: `${origenNombre} (en cabecera)`,
+            nextStopName: legStops[1]?.nombre || destinoNombre,
+            horaSalida: from.horaSalida,
+            remainingSec,
+            countdown: formatLiveTickerCountdown(remainingSec, false),
+            progress: 0,
+            lat: startStop.lat,
+            lon: startStop.lon,
+            routeStops: legStops
+          };
+          if (!bestUpcoming || cand.remainingSec < bestUpcoming.remainingSec) {
+            bestUpcoming = cand;
+          }
+        }
+      }
+    }
+    return bestActive || bestUpcoming;
+  };
+
+  let tracked = findBestLeg(todayKey, argNow.secondsOfDay);
+  if (!tracked) {
+    const tom = findBestLeg(nextDayKey, 0);
+    if (tom) {
+      tracked = { ...tom, isTomorrow: true, countdown: `Mañana ${tom.horaSalida}` };
+    }
+  }
+  return tracked;
+}
+
 export const transporteService = {
   async getTransporte(forceRefresh = false) {
     if (!forceRefresh) {

@@ -16,8 +16,10 @@ import {
   normalizeVueltaTimeline,
   formatViaLabel,
   formatCocheLabel,
-  getLiveBusTickerData
+  getLiveBusTickerData,
+  getBus3DTrackingData
 } from './services/transporteService.js';
+import { bus3dMapService } from './services/bus3dMapService.js';
 import { busNotificationService } from './services/busNotificationService.js';
 import { incidenciasService, compressImageFile, INCIDENCIA_CATEGORIAS } from './services/incidenciasService.js';
 import { noticiasService } from './services/noticiasService.js';
@@ -1696,8 +1698,15 @@ function renderQuickBusLiveGrid() {
     }
     const isLive = item.status === 'en_curso';
     const statusLabel = isLive ? 'EN RECORRIDO · PRÓXIMA PARADA' : 'PRÓXIMA SALIDA';
+    const dirKey = isIda ? 'ida' : 'vuelta';
     return `
-      <div class="quick-counter-card ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}">
+      <div
+        class="quick-counter-card is-clickable-3d ${isIda ? 'is-ida' : 'is-vuelta'} ${isLive ? 'is-live' : ''}"
+        role="button"
+        tabindex="0"
+        onclick="window.openBus3DMap('${dirKey}')"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window.openBus3DMap('${dirKey}');}"
+      >
         <div class="quick-counter-top">
           <span class="quick-counter-dir">${isLive ? '<span class="header-bus-live-dot"></span>' : '🚌'} ${escapeHtml(dirTitle)}</span>
           ${item.cocheLabel ? `<span class="quick-coche-tag">${escapeHtml(item.cocheLabel)}</span>` : ''}
@@ -1705,12 +1714,107 @@ function renderQuickBusLiveGrid() {
         <div class="quick-counter-time">${escapeHtml(item.countdown)}</div>
         <div class="quick-counter-status">${statusLabel}</div>
         <div class="quick-counter-stop">${escapeHtml(item.stopName)}</div>
+        <div class="quick-counter-3d-cta">🗺️ Ver por dónde va en mapa 3D →</div>
       </div>
     `;
   };
 
   grid.innerHTML = `${cardTpl(ida, true)}${cardTpl(vuelta, false)}`;
 }
+
+// --- MAPA 3D ISOMÉTRICO EN VIVO (COCHE A / COCHE B) ---
+let bus3DActiveDirection = 'ida';
+let bus3DRefreshTimer = null;
+
+function updateBus3DHudAndMarker(flyToBus = false) {
+  if (!transporteData) return;
+  const tracking = getBus3DTrackingData(transporteData, bus3DActiveDirection);
+  if (!tracking) return;
+
+  const isIda = tracking.direction === 'ida';
+  const btnIda = document.getElementById('btn-bus3d-ida');
+  const btnVuelta = document.getElementById('btn-bus3d-vuelta');
+  if (btnIda) btnIda.classList.toggle('active', isIda);
+  if (btnVuelta) btnVuelta.classList.toggle('active', !isIda);
+
+  const statusEl = document.getElementById('bus3d-hud-status');
+  const titleEl = document.getElementById('bus3d-hud-title');
+  const countEl = document.getElementById('bus3d-hud-countdown');
+  const stopsEl = document.getElementById('bus3d-hud-stops');
+
+  if (statusEl) {
+    statusEl.textContent = tracking.status === 'en_curso'
+      ? `🟢 EN RECORRIDO · ${tracking.cocheLabel}`
+      : `🕒 PRÓXIMA SALIDA (${tracking.horaSalida} hs) · ${tracking.cocheLabel}`;
+    statusEl.classList.toggle('is-live', tracking.status === 'en_curso');
+  }
+  if (titleEl) {
+    titleEl.textContent = isIda ? 'Ida hacia Barrio Militar' : 'Vuelta hacia Nehuén Che';
+  }
+  if (countEl) {
+    countEl.textContent = tracking.countdown;
+  }
+  if (stopsEl) {
+    stopsEl.innerHTML = `
+      <span class="bus3d-stop-chip"><strong>Desde:</strong> ${escapeHtml(tracking.prevStopName)}</span>
+      <span class="bus3d-stop-arrow">→</span>
+      <span class="bus3d-stop-chip is-next"><strong>Próxima:</strong> ${escapeHtml(tracking.nextStopName)}</span>
+    `;
+  }
+
+  bus3dMapService.update(tracking, flyToBus);
+}
+
+async function openBus3DMap(direction = 'ida') {
+  const overlay = document.getElementById('bus-3d-overlay');
+  if (!overlay || !transporteData) return;
+
+  bus3DActiveDirection = direction === 'vuelta' ? 'vuelta' : 'ida';
+  overlay.style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+
+  const tracking = getBus3DTrackingData(transporteData, bus3DActiveDirection);
+  updateBus3DHudAndMarker(false);
+
+  try {
+    await bus3dMapService.init('bus-3d-map', tracking);
+    setTimeout(() => {
+      bus3dMapService.resize();
+      updateBus3DHudAndMarker(true);
+    }, 150);
+  } catch (err) {
+    const statusEl = document.getElementById('bus3d-hud-status');
+    if (statusEl) statusEl.textContent = `⚠️ ${err.message}`;
+  }
+
+  if (bus3DRefreshTimer) clearInterval(bus3DRefreshTimer);
+  bus3DRefreshTimer = setInterval(() => {
+    const ov = document.getElementById('bus-3d-overlay');
+    if (ov && ov.style.display !== 'none') {
+      updateBus3DHudAndMarker(false);
+    }
+  }, 2000);
+}
+
+function closeBus3DMap() {
+  const overlay = document.getElementById('bus-3d-overlay');
+  if (overlay) overlay.style.display = 'none';
+  if (bus3DRefreshTimer) {
+    clearInterval(bus3DRefreshTimer);
+    bus3DRefreshTimer = null;
+  }
+  if (!isQuickBusModeOpen) {
+    document.body.style.overflow = '';
+  }
+}
+
+window.openBus3DMap = (dir) => openBus3DMap(dir);
+window.closeBus3DMap = () => closeBus3DMap();
+window.switchBus3DDirection = (dir) => {
+  bus3DActiveDirection = dir === 'vuelta' ? 'vuelta' : 'ida';
+  updateBus3DHudAndMarker(true);
+};
+window.recenterBus3DMap = () => bus3dMapService.recenter();
 
 function renderQuickBusOverlay() {
   if (!isQuickBusModeOpen) return;
